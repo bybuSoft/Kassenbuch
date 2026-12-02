@@ -143,13 +143,16 @@ test('Vorbelegung nach Kontaktwahl: letzte Buchung bzw. Standard je Typ', async 
   await db.put('buchung2', { ...buchung(db, k.id, pod, -6500, 'b1'), created: 1 });
   await db.put('buchung2', { id: 'b2', datum: '2026-11-02', kontaktId: k.id, text: '', created: 2, positionen: [{ kategorieId: pod, betrag: 9100, stiftung: true }] });
   // letzte Buchung: Podologie 91.00 Stiftung; Verkauf wird leer ergänzt, Stiftung-Vorgabe übernommen
-  // Stiftung je Kategorie einzeln: Verkauf hat noch keine Buchung, also nicht von Podologie übernommen
+  // Nur die letzte Buchung zählt, Stiftung je Kategorie: Verkauf fehlte dort → Checkbox leer
   assert.deepEqual(prefillRows(k), [{ kategorieId: pod, sign: '+', betrag: '91.00', stiftung: true }, { kategorieId: verk, sign: '+', betrag: '', stiftung: false }]);
-  // Frühere Buchung mit Verkauf via Stiftung, jüngste Buchung nur Podologie bar: Verkauf bleibt Stiftung, Podologie bar
+  // Frühere Buchung mit Verkauf via Stiftung ändert daran nichts: die jüngste Buchung (nur Podologie bar) bestimmt, Verkauf bleibt leer/false
   await db.put('buchung2', { id: 'b0', datum: '2026-10-01', kontaktId: k.id, text: '', created: 0, positionen: [{ kategorieId: verk, betrag: 2900, stiftung: true }, { kategorieId: pod, betrag: 9100, stiftung: true }] });
   await db.put('buchung2', { id: 'b4', datum: '2026-11-03', kontaktId: k.id, text: '', created: 4, positionen: [{ kategorieId: pod, betrag: 6500, stiftung: false }] });
-  assert.deepEqual(prefillRows(k).map((r) => [r.betrag, r.stiftung]), [['65.00', false], ['', true]]);
-  await db.del('buchung2', 'b0'); await db.del('buchung2', 'b4');
+  assert.deepEqual(prefillRows(k).map((r) => [r.betrag, r.stiftung]), [['65.00', false], ['', false]]);
+  // Letzte Buchung mit beiden Positionen: je Kategorie die eigene Stiftung (Podologie bar, Verkauf Stiftung)
+  await db.put('buchung2', { id: 'b5', datum: '2026-11-04', kontaktId: k.id, text: '', created: 5, positionen: [{ kategorieId: pod, betrag: 6500, stiftung: false }, { kategorieId: verk, betrag: 1290, stiftung: true }] });
+  assert.deepEqual(prefillRows(k).map((r) => [r.betrag, r.stiftung]), [['65.00', false], ['12.90', true]]);
+  await db.del('buchung2', 'b0'); await db.del('buchung2', 'b4'); await db.del('buchung2', 'b5');
   assert.deepEqual(prefillRows(k, 'b2')[0], { kategorieId: pod, sign: '-', betrag: '65.00', stiftung: false }); // beim Bearbeiten: ohne die eigene Buchung
   const ausg = [...db.data.buchungskategorie.values()].find((c) => c.art === 'ausgabe').id;
   await db.put('buchung2', { id: 'b3', datum: '2026-11-02', kontaktId: l.id, text: '', created: 3, positionen: [{ kategorieId: ausg, betrag: -1000, stiftung: false }, { kategorieId: ausg, betrag: -500, stiftung: false }] });
