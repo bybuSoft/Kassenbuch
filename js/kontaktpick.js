@@ -74,7 +74,7 @@ export function defaultRows(kontakt) {
   return [leereZeile({ sign: kontakt?.istLieferant ? '-' : '+' })];
 }
 
-/** Vorbelegung nach der Kontaktwahl aus der letzten Buchung dieses Kontakts (ohne excludeId): Kategorien, Vorzeichen, Beträge, Stiftung.
+/** Vorbelegung nach der Kontaktwahl aus der letzten Buchung dieses Kontakts (ohne excludeId): Kategorien, Vorzeichen, Beträge, Stiftung (je Kategorie die Position der letzten Buchung).
  *  Kunden haben immer die Zeilen Podologie und Verkauf; ohne Buchung: Standard je Kontakttyp. */
 export function prefillRows(kontakt, excludeId = null) {
   const last = db.buchungenOf(kontakt.id).filter((b) => b.id !== excludeId).sort((a, b) => (b.created || 0) - (a.created || 0))[0];
@@ -82,11 +82,11 @@ export function prefillRows(kontakt, excludeId = null) {
   const valid = new Set(kategorienFor(kontakt).map((c) => c.id));
   const rows = rowsFromPositionen(last.positionen.filter((p) => valid.has(p.kategorieId)));
   if (kontakt.istLieferant) return rows.length ? rows : defaultRows(kontakt);
-  const stiftung = db.hasStiftung(last);
   for (const n of ['Podologie', 'Verkauf']) {
     const c = katByName(n);
-    if (c && !rows.some((r) => r.kategorieId === c.id)) rows.push(leereZeile({ kategorieId: c.id, stiftung }));
+    if (c && !rows.some((r) => r.kategorieId === c.id)) rows.push(leereZeile({ kategorieId: c.id }));
   }
+  // Stiftung gilt je Kategorie einzeln und nur aus der letzten Buchung: Kategorien, die dort fehlten, sind ohne Stiftung (leere Checkbox)
   const rank = (r) => ['podologie', 'verkauf'].indexOf((db.data.buchungskategorie.get(r.kategorieId)?.name || '').toLowerCase());
   return rows.map((r, i) => ({ r, i })).sort((x, y) => (rank(x.r) < 0 ? 9 : rank(x.r)) - (rank(y.r) < 0 ? 9 : rank(y.r)) || x.i - y.i).map((x) => x.r);
 }

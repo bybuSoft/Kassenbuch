@@ -2,12 +2,14 @@
 // (die Zeichen nach dem letzten "-" im Branch-Namen, z. B. claude/festive-cray-4a3xvr -> 4a3xvr).
 // BRANCH_CODE wird beim Commit automatisch gesetzt (tools/set-version.sh, Hook in .githooks/).
 export const MAJOR = 0;
-export const MINOR = 50;
+export const MINOR = 52;
 export const BRANCH_CODE = '2lojnj';
 export const VERSION = `${MAJOR}.${MINOR}.${BRANCH_CODE}`;
 
 // Kurze Beschreibung je Änderung (neueste zuerst)
 export const CHANGES = [
+  { v: '0.52', text: 'Vorbelegung „Stiftung“ nur aus der letzten Buchung, je Kategorie einzeln; fehlte die Kategorie dort, bleibt die Checkbox leer.' },
+  { v: '0.51', text: 'Buchungsdialoge: Vorzeichen schmäler, Betragsfeld breiter, Stiftung in kleinerer Schrift. Vorbelegung „Stiftung“ je Buchungskategorie einzeln aus der jüngsten Buchung mit dieser Kategorie.' },
   { v: '0.50', text: 'Kundenliste: Umschalter Neu / Alt (vor Migration) zum Vergleich der Daten, solange beide Datenstrukturen vorhanden sind.' },
   { v: '0.49', text: 'Review: Willkommensscreen zählt die Buchungen der neuen Struktur. Hilfe und README zu Positionen, Stiftung als Zahlungsart, Migration, Kundenliste und Treuhänder-Export aktualisiert.' },
   { v: '0.48', text: 'Kundenliste: Beträge je Kunde und Tag zusammenfassen (Vorgabe ein, ohne Kategorie und Zahlungsart); abschaltbar für die Einzelpositionen. Periodenwahl wirkt beim ersten Klick.' },

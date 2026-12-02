@@ -38,7 +38,7 @@ export function helpContent() {
       h('h4', {}, 'Vorgehen Tageserfassung'),
       ul(
         'Menü → „Buchung“. Datum ist der heutige Tag (bei Nacherfassung ändern).',
-        'Kundennamen oder Vornamen eintippen und den Treffer antippen. Neu: „+ Neuer Kunde“. Kategorien, Vorzeichen, Beträge und die Checkbox „Stiftung“ sind aus der letzten Buchung vorbelegt. Bei Kunden gibt es die Zeilen Podologie und Verkauf: nur die Beträge erfassen, die vorkommen (leere Zeilen werden ignoriert); „Stiftung“ ankreuzen, wenn der Betrag über die Stiftung abgerechnet wird; „+ Zeile“ für weitere Positionen. Bei Lieferanten eine Zeile (Kategorie wählen), weitere mit „+ Zeile“.',
+        'Kundennamen oder Vornamen eintippen und den Treffer antippen. Neu: „+ Neuer Kunde“. Kategorien, Vorzeichen und Beträge sind aus der letzten Buchung vorbelegt, die Checkbox „Stiftung“ je Kategorie einzeln aus der letzten Buchung (fehlte die Kategorie dort, bleibt sie leer). Bei Kunden gibt es die Zeilen Podologie und Verkauf: nur die Beträge erfassen, die vorkommen (leere Zeilen werden ignoriert); „Stiftung“ ankreuzen, wenn der Betrag über die Stiftung abgerechnet wird; „+ Zeile“ für weitere Positionen. Bei Lieferanten eine Zeile (Kategorie wählen), weitere mit „+ Zeile“.',
         '„Speichern & neu“ für die nächste Behandlung des Tages; nach der letzten „Speichern“ und die Datensicherung bestätigen.',
         'Ausgaben: Lieferant statt Kunde wählen, Vorzeichen − (Ausgabe) und passende Kategorie.',
         'Kontrolle: Unter dem Formular stehen die zuletzt erfassten Buchungen (antippen = ändern). Am Tagesende im Kassenbuch die Tagessumme mit der Kasse abgleichen.',
@@ -50,7 +50,7 @@ export function helpContent() {
 
     sec('4. Buchung erfassen',
       ul(
-        'Das Datum ist vorbelegt mit dem heutigen Tag. Nach der Kontaktwahl werden Kategorien, Vorzeichen, Beträge und „Stiftung“ aus der letzten Buchung dieses Kontakts vorbelegt; der Betrag ist markiert und direkt überschreibbar.',
+        'Das Datum ist vorbelegt mit dem heutigen Tag. Nach der Kontaktwahl werden Kategorien, Vorzeichen und Beträge aus der letzten Buchung dieses Kontakts vorbelegt, „Stiftung“ je Kategorie einzeln aus der letzten Buchung (fehlte die Kategorie dort, bleibt die Checkbox leer); der Betrag ist markiert und direkt überschreibbar.',
         'Eine Buchung kann mehrere Beträge enthalten (Positionen). Jede Position ist eine Zeile: Kategorie, Vorzeichen, Betrag und bei Kunden die Checkbox „Stiftung“. Kunden haben die Zeilen Podologie und Verkauf; Zeilen ohne Betrag werden nicht gespeichert. Lieferanten starten mit einer Zeile; „+ Zeile“ fügt weitere hinzu, ✕ entfernt eine Zeile.',
         h('span', {}, b('Stiftung: '), 'Stiftung ist keine Kategorie mehr, sondern eine Zahlungsart je Position: angekreuzt = der Betrag wird über die Stiftung abgerechnet, sonst bar. Bei Lieferanten gibt es kein „Stiftung“. Ist ein Kunde und ein Tag gemischt (z. B. Podologie über die Stiftung, Verkauf bar), setzt du „Stiftung“ nur bei der betreffenden Zeile.'),
         'Vorzeichen: Kunde + = Einnahme, − = Rückzahlung; Lieferant − = Ausgabe, + = Gutschrift.',
