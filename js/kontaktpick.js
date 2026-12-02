@@ -74,6 +74,14 @@ export function defaultRows(kontakt) {
   return [leereZeile({ sign: kontakt?.istLieferant ? '-' : '+' })];
 }
 
+/** Stiftung-Flag der Position in dieser Kategorie aus der jüngsten Buchung des Kontakts, die sie enthält; null, wenn es keine gibt */
+export function lastStiftung(kontaktId, kategorieId, excludeId = null) {
+  if (!kategorieId) return null;
+  const bs = db.buchungenOf(kontaktId).filter((b) => b.id !== excludeId).sort((a, b) => (b.created || 0) - (a.created || 0));
+  for (const b of bs) { const p = b.positionen.find((x) => x.kategorieId === kategorieId); if (p) return !!p.stiftung; }
+  return null;
+}
+
 /** Vorbelegung nach der Kontaktwahl aus der letzten Buchung dieses Kontakts (ohne excludeId): Kategorien, Vorzeichen, Beträge, Stiftung.
  *  Kunden haben immer die Zeilen Podologie und Verkauf; ohne Buchung: Standard je Kontakttyp. */
 export function prefillRows(kontakt, excludeId = null) {
@@ -82,11 +90,12 @@ export function prefillRows(kontakt, excludeId = null) {
   const valid = new Set(kategorienFor(kontakt).map((c) => c.id));
   const rows = rowsFromPositionen(last.positionen.filter((p) => valid.has(p.kategorieId)));
   if (kontakt.istLieferant) return rows.length ? rows : defaultRows(kontakt);
-  const stiftung = db.hasStiftung(last);
   for (const n of ['Podologie', 'Verkauf']) {
     const c = katByName(n);
-    if (c && !rows.some((r) => r.kategorieId === c.id)) rows.push(leereZeile({ kategorieId: c.id, stiftung }));
+    if (c && !rows.some((r) => r.kategorieId === c.id)) rows.push(leereZeile({ kategorieId: c.id }));
   }
+  // Stiftung je Kategorie einzeln: aus der jüngsten Buchung dieses Kontakts, die diese Kategorie enthält (nicht nur aus der letzten Buchung)
+  for (const r of rows) r.stiftung = lastStiftung(kontakt.id, r.kategorieId, excludeId) ?? r.stiftung;
   const rank = (r) => ['podologie', 'verkauf'].indexOf((db.data.buchungskategorie.get(r.kategorieId)?.name || '').toLowerCase());
   return rows.map((r, i) => ({ r, i })).sort((x, y) => (rank(x.r) < 0 ? 9 : rank(x.r)) - (rank(y.r) < 0 ? 9 : rank(y.r)) || x.i - y.i).map((x) => x.r);
 }
