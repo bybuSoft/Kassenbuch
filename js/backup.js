@@ -41,6 +41,12 @@ export async function chooseBackupFolder() {
   await db.setMeta('backupDir', handle);
   return handle;
 }
+/** Namen (und Dateien) der .enc-Dateien im Ordner, mit Zeitlimit */
+const listEnc = (dir, withFile = false) => withTimeout((async () => {
+  const out = [];
+  for await (const [name, entry] of dir.entries()) if (entry.kind === 'file' && /\.enc$/i.test(name)) out.push(withFile ? await entry.getFile() : name);
+  return out;
+})(), 10000, 'Standardordner lesen');
 export const clearBackupFolder = () => db.setMeta('backupDir', null);
 
 export const pruneSettings = () => ({ on: !!db.data.meta.pruneOld, keep: Math.max(1, Number(db.data.meta.pruneKeep) || 5) });
@@ -62,12 +68,17 @@ export async function pruneBackups(dir, keep, justWritten) {
   return n;
 }
 
+/** Wartet höchstens `ms` auf p; hängende Ordnerzugriffe (z. B. Android) werden so zu einem Fehler statt zu einem stillen Stillstand. */
+const withTimeout = (p, ms = 10000, what = 'Ordnerzugriff') => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what}: keine Antwort (Zeitüberschreitung)`)), ms))]);
+
 async function folderAccess(handle) {
-  try {
-    const opt = { mode: 'readwrite' };
+  // Mit Zeitlimit: auf manchen Geräten (z. B. Android) kann die Abfrage hängen -> dann Fallback auf Dateiauswahl/Download
+  const opt = { mode: 'readwrite' };
+  const check = (async () => {
     if ((await handle.queryPermission(opt)) === 'granted') return true;
     return (await handle.requestPermission(opt)) === 'granted';
-  } catch { return false; }
+  })().catch(() => false);
+  return Promise.race([check, new Promise((r) => setTimeout(() => r(false), 15000))]);
 }
 
 export async function makeBackup(pass) {
@@ -77,6 +88,11 @@ export async function makeBackup(pass) {
 }
 
 export async function startBackup() {
+  try { return await runBackup(); }
+  catch (e) { console.error(e); await alertDlg(`${e?.name || 'Fehler'}: ${e?.message || e}`, { title: 'Datensicherung fehlgeschlagen' }); return false; }
+}
+
+async function runBackup() {
   const hint = 'Die Sicherung wird mit diesem Passwort verschlüsselt. Das Passwort wird nirgends gespeichert – ohne Passwort kann die Sicherung nicht mehr gelesen werden.';
   let pass;
   for (;;) {
@@ -91,13 +107,16 @@ export async function startBackup() {
     if (!pass) return false;
     break;
   }
+  toast('Sicherung wird erstellt …');
   const { blob, filename, createdAt } = await makeBackup(pass);
   let res;
   const dir = backupFolder();
   if (dir && folderSupported() && await folderAccess(dir)) {
     try {
-      const w = await (await dir.getFileHandle(filename, { create: true })).createWritable();
-      await w.write(blob); await w.close();
+      await withTimeout((async () => {
+        const w = await (await dir.getFileHandle(filename, { create: true })).createWritable();
+        await w.write(blob); await w.close();
+      })(), 20000, 'Standardordner schreiben');
       res = 'folder';
       const ps = pruneSettings();
       if (ps.on) {
@@ -118,16 +137,24 @@ export async function startBackup() {
 // ---- Daten prüfen: jüngste Sicherung (nur Dateiname) mit dem lokalen Stand vergleichen ----------------
 /** Jüngste Sicherung im Standardordner bzw. aus der gewählten Dateiauswahl. null = abgebrochen, {none:true} = keine gefunden. */
 export async function latestBackupInfo() {
+  try { return await findLatestBackup(); }
+  catch (e) { console.error(e); await alertDlg(`${e?.name || 'Fehler'}: ${e?.message || e}`, { title: 'Daten prüfen fehlgeschlagen' }); return null; }
+}
+
+async function findLatestBackup() {
   let names = [];
   let dir = backupFolder();
   if (!dir && folderSupported()) {
     // noch kein Standardordner: einmal Ordner wählen und merken, danach werden die Dateinamen automatisch gelesen
-    try { dir = await chooseBackupFolder(); toast(`Ordner „${dir.name}“ als Standardordner gemerkt`); } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'err'); return null; }
+    try { dir = await chooseBackupFolder(); toast(`Ordner „${dir.name}“ als Standardordner gemerkt`); }
+    catch (e) { if (e.name === 'AbortError') return null; toast(`Ordnerauswahl nicht möglich (${e.message}) – bitte Dateien wählen`, 'err'); dir = null; }
   }
+  let fromDir = false;
   if (dir && folderSupported() && await folderAccess(dir)) {
-    try { for await (const [name, entry] of dir.entries()) if (entry.kind === 'file' && /\.enc$/i.test(name)) names.push(name); }
-    catch (e) { toast(`Standardordner nicht lesbar (${e.message})`, 'err'); return null; }
-  } else {
+    try { names = await listEnc(dir); fromDir = true; }
+    catch (e) { toast(`Standardordner nicht lesbar (${e.message}) – bitte Dateien wählen`, 'err'); names = []; }
+  }
+  if (!fromDir) {
     const picked = await pickFile({ multiple: true });
     if (!picked.length) return null;
     names = picked.map((f) => f.name);
@@ -195,8 +222,7 @@ export async function startRestore() {
   const dir = backupFolder();
   if (dir && folderSupported() && await folderAccess(dir)) {
     try {
-      const found = [];
-      for await (const [name, entry] of dir.entries()) if (entry.kind === 'file' && /\.enc$/i.test(name)) found.push(await entry.getFile());
+      const found = await listEnc(dir, true);
       const r = await chooseFromList(found, { other: true });
       if (!r) return;
       if (r !== 'other') file = r;
