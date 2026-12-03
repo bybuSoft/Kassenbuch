@@ -92,20 +92,20 @@ export function buchungRow(b, sub, amount = db.posSum(b)) {
 /**
  * Buchungsdialog. Eine bestehende Buchung öffnet im Anzeigemodus (Felder gesperrt: Zurück, Bearbeiten, Ausgeben, Löschen);
  * «Bearbeiten» schaltet auf editierbar (Zurück, Speichern), beide führen zurück in den Anzeigemodus.
- * opts.kontaktId: Kontakt für eine neue Buchung vorwählen; opts.fixed: Kontakt nicht änderbar/editierbar (Aufruf aus dem Kunden); opts.startEdit: bestehende Buchung direkt editierbar öffnen.
+ * opts.kontaktId: Kontakt für eine neue Buchung vorwählen; opts.startEdit: bestehende Buchung direkt editierbar öffnen.
  */
 export async function openBuchung(existing, opts = {}) {
   let cur = existing, o = opts;
   for (;;) {
     const r = await buchungDialog(cur, o);
-    if (r === 'again') { cur = null; o = { kontaktId: o.kontaktId, fixed: o.fixed }; continue; } // «Speichern & weitere»: neue Erfassung
-    if (r && r.view) { cur = db.data.buchung2.get(cur.id); o = { fixed: o.fixed }; if (cur) continue; } // zurück in den Anzeigemodus
+    if (r === 'again') { cur = null; o = { kontaktId: o.kontaktId }; continue; } // «Speichern & weitere»: neue Erfassung
+    if (r && r.view) { cur = db.data.buchung2.get(cur.id); o = {}; if (cur) continue; } // zurück in den Anzeigemodus
     break;
   }
   nav.refresh();
 }
 
-async function buchungDialog(existing, { kontaktId: preKontakt = null, startEdit = false, fixed = false } = {}) {
+async function buchungDialog(existing, { kontaktId: preKontakt = null, startEdit = false } = {}) {
   const ex = existing ? { ...existing } : null;
   let kontaktId = ex ? ex.kontaktId : preKontakt;
   let editing = !ex || startEdit;
@@ -116,7 +116,6 @@ async function buchungDialog(existing, { kontaktId: preKontakt = null, startEdit
   const editor = positionenEditor({ rows, getKontakt: () => db.data.kontakt.get(kontaktId), onEnterLast: () => text.focus() });
   const rowsBlank = () => rows.every((r) => !String(r.betrag).trim());
   const picker = kontaktPicker({
-    fixed,
     getId: () => kontaktId,
     onSelect: (id) => {
       kontaktId = id;
@@ -127,7 +126,6 @@ async function buchungDialog(existing, { kontaktId: preKontakt = null, startEdit
       picker.draw();
       editor.focusFirst();
     },
-    onClear: () => { kontaktId = null; editor.draw(); },
   });
   picker.draw();
 

@@ -5,16 +5,14 @@ import { confirmDlg } from './ui.js';
 import { editKontakt } from './kontakte.js';
 
 /** Kunde/Lieferant wählen. Vorschläge erscheinen erst nach Eingabe. */
-export function kontaktPicker({ getId, onSelect, onClear, fixed = false }) {
+export function kontaktPicker({ getId, onSelect }) {
   const box = h('div', { class: 'kontaktpick' });
   const draw = (focus = false) => {
     const k = db.data.kontakt.get(getId());
     const label = 'Kunde / Lieferant';
     if (k) {
       box.replaceChildren(h('span', { class: 'lbl' }, k.istLieferant ? 'Lieferant' : 'Kunde'),
-        h('div', { class: 'chip' }, h('strong', {}, db.kontaktListName(k)),
-          fixed ? null : h('button', { type: 'button', class: 'btn small', onclick: () => { onClear(); draw(true); } }, 'Ändern'),
-          fixed || db.isDummy(k) ? null : h('button', { type: 'button', class: 'btn small', onclick: async () => { await editKontakt({ id: k.id, startEdit: true, lockType: k.istLieferant ? 'lieferant' : 'kunde' }); draw(); } }, 'Bearbeiten')));
+        h('div', { class: 'chip' }, h('strong', {}, db.kontaktListName(k))));
       return;
     }
     const input = h('input', { type: 'text', placeholder: 'Kunde oder Lieferant suchen…', autocomplete: 'off', 'aria-label': label });

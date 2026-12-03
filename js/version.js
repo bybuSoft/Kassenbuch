@@ -2,12 +2,13 @@
 // (die Zeichen nach dem letzten "-" im Branch-Namen, z. B. claude/festive-cray-4a3xvr -> 4a3xvr).
 // BRANCH_CODE wird beim Commit automatisch gesetzt (tools/set-version.sh, Hook in .githooks/).
 export const MAJOR = 0;
-export const MINOR = 56;
+export const MINOR = 57;
 export const BRANCH_CODE = 'p07t7b';
 export const VERSION = `${MAJOR}.${MINOR}.${BRANCH_CODE}`;
 
 // Kurze Beschreibung je Änderung (neueste zuerst)
 export const CHANGES = [
+  { v: '0.57', text: 'Buchungsseite und Buchungsdialog: Buttons «Ändern» und «Bearbeiten» beim gewählten Kunden/Lieferanten entfernt.' },
   { v: '0.56', text: 'Buchungsdialog aus dem Kunden/Lieferanten: Buttons «Ändern» und «Bearbeiten» beim Kontakt entfernt (Kontakt ist fest).' },
   { v: '0.55', text: 'Buchungen eines Kunden/Lieferanten: Liste aller Buchungen (Datum absteigend) mit Button «+ Neu» (öffnet den Buchungsdialog mit vorgewähltem Kontakt). Bestehende Buchungen öffnen im Anzeigemodus (Zurück, Bearbeiten, Ausgeben = Quittung, Löschen); «Bearbeiten» schaltet auf editierbar (Zurück, Speichern).' },
   { v: '0.54', text: 'Kunden/Lieferanten: bestehende Kontakte öffnen im Anzeigemodus (Felder gesperrt; Zurück, Bearbeiten, Ausgeben, Buchungen, Löschen). «Bearbeiten» schaltet auf editierbar (Zurück, Speichern); beide führen zurück in den Anzeigemodus.' },

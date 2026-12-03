@@ -29,7 +29,6 @@ export function buchungScreen() {
       picker.draw();
       editor.focusFirst();
     },
-    onClear: () => { draft.kontaktId = null; editor.set(defaultRows(null)); },
   });
   picker.draw();
 
