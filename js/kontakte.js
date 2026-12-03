@@ -150,7 +150,7 @@ export async function editKontakt({ id = null, prefill = {}, lockType = null } =
   notizen.value = k.notizen;
 
   const kundeTop = h('div', { class: 'stack' },
-    h('div', { class: 'grid2' }, field('Vorname', vorname), field('Name', name)),
+    h('div', { class: 'grid2' }, ...(db.kontaktNameOrder() === 'nv' ? [field('Name', name), field('Vorname', vorname)] : [field('Vorname', vorname), field('Name', name)])),
     h('div', { class: 'grid2' }, field('Geburtsdatum', geb), h('div', { class: 'grid2 katstock' }, field('Kategorie', kat), field('Stock', stock))));
   const kundeHealth = h('fieldset', { class: 'fs' }, h('legend', {}, 'Gesundheit'),
     h('div', { class: 'checks' }, ...HEALTH.map(([key, label]) => checkField(label, health[key]))));
