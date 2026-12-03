@@ -2,12 +2,13 @@
 // (die Zeichen nach dem letzten "-" im Branch-Namen, z. B. claude/festive-cray-4a3xvr -> 4a3xvr).
 // BRANCH_CODE wird beim Commit automatisch gesetzt (tools/set-version.sh, Hook in .githooks/).
 export const MAJOR = 0;
-export const MINOR = 54;
+export const MINOR = 55;
 export const BRANCH_CODE = 'p07t7b';
 export const VERSION = `${MAJOR}.${MINOR}.${BRANCH_CODE}`;
 
 // Kurze Beschreibung je Änderung (neueste zuerst)
 export const CHANGES = [
+  { v: '0.55', text: 'Buchungen eines Kunden/Lieferanten: Liste aller Buchungen (Datum absteigend) mit Button «+ Neu» (öffnet den Buchungsdialog mit vorgewähltem Kontakt). Bestehende Buchungen öffnen im Anzeigemodus (Zurück, Bearbeiten, Ausgeben = Quittung, Löschen); «Bearbeiten» schaltet auf editierbar (Zurück, Speichern).' },
   { v: '0.54', text: 'Kunden/Lieferanten: bestehende Kontakte öffnen im Anzeigemodus (Felder gesperrt; Zurück, Bearbeiten, Ausgeben, Buchungen, Löschen). «Bearbeiten» schaltet auf editierbar (Zurück, Speichern); beide führen zurück in den Anzeigemodus.' },
   { v: '0.53', text: 'Alte Buchungen (vor der Migration) per Schalter deaktiviert (js/features.js, ALTE_BUCHUNGEN = false): Migrationsdialog, Menühinweis, Kundenliste „Alt“ und zugehörige Hilfetexte sind ausgeblendet. Daten, Sicherung und Restore unverändert; mit true wieder aktiv.' },
   { v: '0.52', text: 'Vorbelegung „Stiftung“ nur aus der letzten Buchung, je Kategorie einzeln; fehlte die Kategorie dort, bleibt die Checkbox leer.' },
