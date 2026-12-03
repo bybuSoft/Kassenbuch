@@ -5,6 +5,7 @@ import { field, checkField, segmented, toast, printNode } from './ui.js';
 import { buildXlsx, XLSX_MIME } from './xlsx.js';
 import { periodBar } from './periodbar.js';
 import { nav } from './nav.js';
+import { ALTE_BUCHUNGEN } from './features.js';
 
 const state = {
   tab: 'perioden',
@@ -158,7 +159,7 @@ function kategorien() {
 // ---- Kundenliste (z. B. Seniorenzentrum): Vorname, Name, Betrag, gruppiert nach Tag, Total pro Monat ---------
 function senioren() {
   // Datenquelle: neu (Positionen) oder alt (vor der Migration). Die Wahl gibt es nur, solange beide Datenstrukturen vorhanden sind.
-  const both = db.data.buchung.size > 0;
+  const both = ALTE_BUCHUNGEN && db.data.buchung.size > 0;
   const alt = both && senAlt;
   // Alte Daten: Kategorie je Buchung inkl. „Stiftung“ (Vorgabe Stiftung). Neue Daten: Kategorien ohne Stiftung, Zahlungsart je Position.
   const kats = alt ? db.kategorienList('buchungskategorie', 'einnahme') : db.erfassKategorien('einnahme');
