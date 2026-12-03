@@ -14,7 +14,7 @@ export function kontaktPicker({ getId, onSelect, onClear }) {
       box.replaceChildren(h('span', { class: 'lbl' }, k.istLieferant ? 'Lieferant' : 'Kunde'),
         h('div', { class: 'chip' }, h('strong', {}, db.kontaktListName(k)),
           h('button', { type: 'button', class: 'btn small', onclick: () => { onClear(); draw(true); } }, 'Ändern'),
-          db.isDummy(k) ? null : h('button', { type: 'button', class: 'btn small', onclick: async () => { await editKontakt({ id: k.id, lockType: k.istLieferant ? 'lieferant' : 'kunde' }); draw(); } }, 'Bearbeiten')));
+          db.isDummy(k) ? null : h('button', { type: 'button', class: 'btn small', onclick: async () => { await editKontakt({ id: k.id, startEdit: true, lockType: k.istLieferant ? 'lieferant' : 'kunde' }); draw(); } }, 'Bearbeiten')));
       return;
     }
     const input = h('input', { type: 'text', placeholder: 'Kunde oder Lieferant suchen…', autocomplete: 'off', 'aria-label': label });

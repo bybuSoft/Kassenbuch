@@ -22,34 +22,42 @@ export function showModal({ title, body, buttons = [], dismissable = true, wide 
   const onKey = (e) => {
     if (e.key === 'Escape' && dismissable && back === document.getElementById('modal-root').lastElementChild) { e.stopPropagation(); ctl.close(undefined); }
   };
-  const btnEls = buttons.map((b) => {
-    const el = h('button', { type: 'button', class: `btn ${b.cls || ''}${b.left ? ' left' : ''}`, disabled: !!b.disabled }, b.label);
-    el.addEventListener('click', async () => {
-      el.disabled = true;
-      try {
-        const r = await b.onClick?.(ctl);
-        if (r === false) return;
-        ctl.close(b.value !== undefined ? b.value : r);
-      } catch (e) {
-        console.error(e);
-        toast(e.message || String(e), 'err');
-      } finally { el.disabled = false; }
-    });
-    return el;
-  });
   // Buttons mit {row: n} werden zeilenweise gruppiert (n aufsteigend), {grow: true} verteilt die Breite gleichmässig
-  const footer = () => {
+  const buildFoot = (bs) => {
+    const btnEls = bs.map((b) => {
+      const el = h('button', { type: 'button', class: `btn ${b.cls || ''}${b.left ? ' left' : ''}`, disabled: !!b.disabled }, b.label);
+      el.addEventListener('click', async () => {
+        el.disabled = true;
+        try {
+          const r = await b.onClick?.(ctl);
+          if (r === false) return;
+          ctl.close(b.value !== undefined ? b.value : r);
+        } catch (e) {
+          console.error(e);
+          toast(e.message || String(e), 'err');
+        } finally { el.disabled = false; }
+      });
+      return el;
+    });
     if (!btnEls.length) return null;
-    if (!buttons.some((b) => b.row != null)) return h('div', { class: 'dlg-foot' }, btnEls);
-    btnEls.forEach((el, i) => { if (buttons[i].grow) el.classList.add('grow'); });
-    const rows = [...new Set(buttons.map((b) => b.row ?? 0))].sort((a, b) => a - b);
-    return h('div', { class: 'dlg-foot rows' }, ...rows.map((r) => h('div', { class: 'foot-row' }, btnEls.filter((_, i) => (buttons[i].row ?? 0) === r))));
+    if (!bs.some((b) => b.row != null)) return h('div', { class: 'dlg-foot' }, btnEls);
+    btnEls.forEach((el, i) => { if (bs[i].grow) el.classList.add('grow'); });
+    const rows = [...new Set(bs.map((b) => b.row ?? 0))].sort((a, b) => a - b);
+    return h('div', { class: 'dlg-foot rows' }, ...rows.map((r) => h('div', { class: 'foot-row' }, btnEls.filter((_, i) => (bs[i].row ?? 0) === r))));
+  };
+  let foot = buildFoot(buttons);
+  // Titel und Buttons nachträglich wechseln (z. B. Anzeige- ↔ Editiermodus)
+  ctl.setTitle = (t) => { dlg.querySelector('h2').textContent = t; dlg.setAttribute('aria-label', t); };
+  ctl.setButtons = (bs) => {
+    const nf = buildFoot(bs);
+    if (foot && nf) foot.replaceWith(nf); else if (foot) foot.remove(); else if (nf) dlg.append(nf);
+    foot = nf;
   };
   dlg = h('div', { class: `dialog${wide ? ' wide' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
     h('div', { class: 'dlg-head' }, h('h2', {}, title),
       dismissable ? h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Schliessen', onclick: () => ctl.close(undefined) }, '×') : null),
     h('div', { class: 'dlg-body' }, body),
-    footer());
+    foot);
   ctl.el = dlg;
   back.append(dlg);
   if (dismissable) back.addEventListener('mousedown', (e) => { if (e.target === back) ctl.close(undefined); });

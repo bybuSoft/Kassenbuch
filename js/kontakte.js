@@ -120,15 +120,29 @@ function normPref(list) {
 }
 
 /**
- * Kontakt anlegen/bearbeiten. Gibt die ID des gespeicherten Kontakts zurück (null bei Abbruch/Löschen).
+ * Kontakt anzeigen/anlegen/bearbeiten. Gibt die ID des gespeicherten Kontakts zurück (null bei Abbruch/Löschen).
+ * Ein bestehender Kontakt öffnet im Anzeigemodus (Felder gesperrt); «Bearbeiten» schaltet auf editierbar,
+ * «Zurück» und «Speichern» führen wieder in den Anzeigemodus. startEdit: direkt im Editiermodus öffnen.
  * lockType ('kunde'|'lieferant'): Typ ist fest vorgegeben (z. B. aus dem Buchungsdialog).
  */
-export async function editKontakt({ id = null, prefill = {}, lockType = null } = {}) {
+export async function editKontakt({ id = null, prefill = {}, lockType = null, startEdit = false } = {}) {
+  let saved = null;
+  for (;;) {
+    const r = await kontaktDialog({ id, prefill, lockType, startEdit });
+    if (r && r.deleted) return null;
+    if (r && r.saved) saved = r.saved;
+    if (r && r.mode === 'view') { id = saved || id; startEdit = false; continue; } // zurück in den Anzeigemodus
+    return saved;
+  }
+}
+
+async function kontaktDialog({ id, prefill, lockType, startEdit }) {
   const ex = id ? db.data.kontakt.get(id) : null;
   const k = ex ? { ...ex } : db.newKontakt({ ...prefill, ...(lockType ? { istLieferant: lockType === 'lieferant' } : {}) });
   const comms = ex ? db.commsOf(id).map((c) => ({ ...c })) : [];
   normPref(comms);
   const locked = !!lockType || !!k.sys;
+  let editing = !ex || startEdit; // bestehende Kontakte öffnen im Anzeigemodus
 
   // ---- Felder
   const chkLief = h('input', { type: 'checkbox', checked: k.istLieferant, disabled: locked });
@@ -199,7 +213,7 @@ export async function editKontakt({ id = null, prefill = {}, lockType = null } =
     const np = before.length + prefix.length + 2; notizen.focus(); notizen.setSelectionRange(np, np);
   } }, '• Marker einfügen');
 
-  const body = h('div', { class: 'stack' },
+  const body = h('fieldset', { class: 'stack view-lock' },
     k.sys === 'eigene' ? h('p', { class: 'muted' }, 'Eigene Firma: erscheint auf Quittungen und kann bei Ausgaben als Kontakt gewählt werden.') : null,
     locked ? null : checkField('Lieferant (juristische Person)', chkLief),
     kundeTop, lieferantBox,
@@ -208,23 +222,9 @@ export async function editKontakt({ id = null, prefill = {}, lockType = null } =
     h('fieldset', { class: 'fs' }, h('legend', {}, 'Kommunikation'), commBox),
     kundeHealth,
     h('fieldset', { class: 'fs' }, h('legend', {}, 'Notizen'), notizen, marker));
+  body.disabled = !editing;
 
   const buttons = [];
-  if (ex && !ex.sys) {
-    buttons.push({ label: 'Löschen', cls: 'danger left', row: 3, onClick: async (ctl) => {
-      const n = db.buchungenOf(ex.id).length;
-      const dummy = db.kontaktName(db.sysKontakt(ex.istLieferant ? 'dummyLieferant' : 'dummyKunde'));
-      const ok = await confirmDlg(`„${db.kontaktName(ex)}“ wirklich löschen?` + (n ? `\n\n${n} Buchung${n === 1 ? '' : 'en'} bleiben erhalten und werden „${dummy}“ zugeordnet.` : ''), { title: 'Kontakt löschen', ok: 'Löschen', danger: true });
-      if (!ok) return false;
-      await db.deleteKontakt(ex.id);
-      toast('Kontakt gelöscht');
-      ctl.close({ deleted: true });
-      return false;
-    } });
-  }
-  if (ex) buttons.push({ label: 'Ausgeben', row: 3, onClick: async () => { await ausgebenDlg(ex); return false; } });
-  if (ex) buttons.push({ label: 'Buchungen', row: 3, onClick: async () => { await showKontaktBuchungen(ex); return false; } });
-  buttons.push({ label: 'Abbrechen', value: null, row: 2 });
   const saveFn = (mode) => async () => {
     const lief = chkLief.checked;
     const out = { ...k, istLieferant: lief, geschlecht: geschlecht.value, anrede: anrede.value, strasse: strasse.value.trim(), plz: plz.value.trim(), ort: ort.value.trim(), notizen: notizen.value };
@@ -253,21 +253,56 @@ export async function editKontakt({ id = null, prefill = {}, lockType = null } =
     toast('Gespeichert');
     return { saved: out.id, mode };
   };
-  if (!ex) buttons.push({ label: 'Speichern und neu', row: 2, onClick: saveFn('neu') });
   const def = db.kontaktSaveDefault(); // Standard-Button (Einstellungen): hervorgehoben
-  buttons.push({ label: 'Speichern und zurück', row: 1, grow: true, cls: def === 'zurueck' ? 'primary' : '', onClick: saveFn('zurueck') });
-  buttons.push({ label: 'Speichern und buchen', row: 1, grow: true, cls: def === 'buchen' ? 'primary' : '', onClick: saveFn('buchen') });
+  const typTitle = k.istLieferant ? 'Lieferant' : 'Kunde';
+  const deleteBtn = !ex || ex.sys ? [] : [{ label: 'Löschen', cls: 'danger', row: 2, onClick: async (c) => {
+    const n = db.buchungenOf(ex.id).length;
+    const dummy = db.kontaktName(db.sysKontakt(ex.istLieferant ? 'dummyLieferant' : 'dummyKunde'));
+    const ok = await confirmDlg(`„${db.kontaktName(ex)}“ wirklich löschen?` + (n ? `\n\n${n} Buchung${n === 1 ? '' : 'en'} bleiben erhalten und werden „${dummy}“ zugeordnet.` : ''), { title: 'Kontakt löschen', ok: 'Löschen', danger: true });
+    if (!ok) return false;
+    await db.deleteKontakt(ex.id);
+    toast('Kontakt gelöscht');
+    c.close({ deleted: true });
+    return false;
+  } }];
+  // Bestehender Kontakt: Anzeigemodus (Zurück, Bearbeiten, Ausgeben, Buchungen, Löschen) bzw. Editiermodus (Zurück, Speichern)
+  const viewButtons = () => [
+    { label: 'Zurück', value: null, row: 1, grow: true },
+    { label: 'Bearbeiten', cls: 'primary', row: 1, grow: true, onClick: async (c) => { setEditing(c, true); return false; } },
+    { label: 'Ausgeben', row: 2, onClick: async () => { await ausgebenDlg(ex); return false; } },
+    { label: 'Buchungen', row: 2, onClick: async () => { await showKontaktBuchungen(ex); return false; } },
+    ...deleteBtn,
+  ];
+  const editButtons = () => [
+    { label: 'Zurück', value: { mode: 'view' }, row: 1, grow: true },
+    { label: 'Speichern', cls: 'primary', row: 1, grow: true, onClick: saveFn('view') },
+  ];
+  const setEditing = (c, on) => {
+    editing = on; body.disabled = !on;
+    c.setTitle(`${typTitle}${on ? ' bearbeiten' : ''}`);
+    c.setButtons(on ? editButtons() : viewButtons());
+    if (on && !matchMedia('(pointer: coarse)').matches) (k.istLieferant ? name1 : name).focus();
+  };
+  if (ex) buttons.push(...(editing ? editButtons() : viewButtons()));
+  else {
+    buttons.push({ label: 'Abbrechen', value: null, row: 2 });
+    buttons.push({ label: 'Speichern und neu', row: 2, onClick: saveFn('neu') });
+    buttons.push({ label: 'Speichern und zurück', row: 1, grow: true, cls: def === 'zurueck' ? 'primary' : '', onClick: saveFn('zurueck') });
+    buttons.push({ label: 'Speichern und buchen', row: 1, grow: true, cls: def === 'buchen' ? 'primary' : '', onClick: saveFn('buchen') });
+  }
 
-  const ctl = showModal({ title: ex ? (k.istLieferant ? 'Lieferant bearbeiten' : 'Kunde bearbeiten') : (k.istLieferant ? 'Neuer Lieferant' : 'Neuer Kunde'), body, buttons, wide: true });
+  const ctl = showModal({ title: ex ? `${typTitle}${editing ? ' bearbeiten' : ''}` : `Neuer ${typTitle}`, body, buttons, wide: true });
   const r = await ctl.closed;
-  if (!(r && r.saved)) return null;
+  if (!r) return null;
+  if (r.deleted || r.mode === 'view') return r;
+  if (!r.saved) return null;
   if (r.mode === 'buchen') { // «Speichern und buchen»: danach direkt die Buchungen des Kontakts
     await showKontaktBuchungen(db.data.kontakt.get(r.saved));
-    return r.saved;
+    return { saved: r.saved };
   }
   if (r.mode === 'neu') { // «Speichern und neu»: gleicher Typ, leeres Formular
     const nextLock = lockType || (k.istLieferant ? 'lieferant' : 'kunde');
-    return (await editKontakt({ prefill: { istLieferant: k.istLieferant }, lockType: nextLock })) || r.saved;
+    return { saved: (await editKontakt({ prefill: { istLieferant: k.istLieferant }, lockType: nextLock })) || r.saved };
   }
-  return r.saved;
+  return { saved: r.saved };
 }

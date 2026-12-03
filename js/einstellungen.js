@@ -70,7 +70,7 @@ export function einstellungenScreen() {
     node: h('div', { class: 'stack' },
       h('div', { class: 'card stack' }, h('h3', {}, 'Eigene Firma'),
         h('p', {}, h('strong', {}, db.kontaktName(eig)), h('br'), [eig.strasse, [eig.plz, eig.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')),
-        h('button', { class: 'btn', onclick: async () => { await editKontakt({ id: eig.id }); nav.refresh(); } }, 'Bearbeiten')),
+        h('button', { class: 'btn', onclick: async () => { await editKontakt({ id: eig.id, startEdit: true }); nav.refresh(); } }, 'Bearbeiten')),
       h('div', { class: 'card stack' }, h('h3', {}, 'Start'),
         field('Nach dem Start öffnen', (() => { const sel = h('select', { onchange: async () => { await db.setMeta('startScreen', sel.value); toast('Gespeichert'); } }, h('option', { value: 'menu' }, 'Menü'), h('option', { value: 'buchung' }, 'Buchung')); sel.value = db.data.meta.startScreen === 'menu' ? 'menu' : 'buchung'; return sel; })()),
         h('p', { class: 'muted' }, 'Gilt nach „Daten prüfen“ beim Start.')),
