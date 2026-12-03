@@ -75,6 +75,7 @@ export function einstellungenScreen() {
         field('Nach dem Start öffnen', (() => { const sel = h('select', { onchange: async () => { await db.setMeta('startScreen', sel.value); toast('Gespeichert'); } }, h('option', { value: 'menu' }, 'Menü'), h('option', { value: 'buchung' }, 'Buchung')); sel.value = db.data.meta.startScreen === 'menu' ? 'menu' : 'buchung'; return sel; })()),
         h('p', { class: 'muted' }, 'Gilt nach „Daten prüfen“ beim Start.')),
       h('div', { class: 'card stack' }, h('h3', {}, 'Kunden / Lieferanten'),
+        field('Namensfelder in der Kundenerfassung', (() => { const sel = h('select', { onchange: async () => { await db.setMeta('kontaktNameOrder', sel.value); toast('Gespeichert'); } }, h('option', { value: 'vn' }, 'Vorname / Name'), h('option', { value: 'nv' }, 'Name / Vorname')); sel.value = db.kontaktNameOrder(); return sel; })()),
         field('Standard-Button beim Speichern', (() => { const sel = h('select', { onchange: async () => { await db.setMeta('kontaktSaveDefault', sel.value); toast('Gespeichert'); } }, h('option', { value: 'buchen' }, 'Speichern und buchen'), h('option', { value: 'zurueck' }, 'Speichern und zurück')); sel.value = db.kontaktSaveDefault(); return sel; })()),
         h('p', { class: 'muted' }, 'Der hervorgehobene Button im Kunden-/Lieferantendialog.')),
       h('div', { class: 'card stack' }, h('h3', {}, 'Gerät'),

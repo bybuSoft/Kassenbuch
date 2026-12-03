@@ -96,6 +96,8 @@ export const del = (store, id, touch = true) => batch([{ op: 'del', store, id }]
 export const deviceName = () => data.meta.deviceName || '';
 /** Standard-Speicherbutton im Kontaktdialog: 'buchen' (Vorgabe) oder 'zurueck' */
 export const kontaktSaveDefault = () => (data.meta.kontaktSaveDefault === 'zurueck' ? 'zurueck' : 'buchen');
+/** Reihenfolge der Namensfelder in der Kundenmaske: 'vn' = Vorname/Name (Standard), 'nv' = Name/Vorname. Geht in die Sicherung. */
+export const kontaktNameOrder = () => (data.meta.kontaktNameOrder === 'nv' ? 'nv' : 'vn');
 export const setMeta = (key, value, touch = false) => put('meta', { key, value }, touch);
 /** Filtereinstellungen je Bildschirm (Kassenbuch, Auswertungen): liegen in meta.filters, gehen in die Sicherung und werden beim Restore wiederhergestellt. */
 export const getFilter = (name) => ({ ...(data.meta.filters?.[name] || {}) });
@@ -247,7 +249,7 @@ export const notizenList = () => [...data.notiz.values()].sort((a, b) => (b.modi
 export function snapshot() {
   const stores = {};
   STORES.forEach((s) => { stores[s] = [...data[s].values()]; });
-  return { app: 'kassenbuch', schema: 2, createdAt: Date.now(), lastChange: data.meta.lastChange || 0, filters: data.meta.filters || {}, stores };
+  return { app: 'kassenbuch', schema: 2, createdAt: Date.now(), lastChange: data.meta.lastChange || 0, filters: data.meta.filters || {}, settings: { kontaktNameOrder: kontaktNameOrder() }, stores };
 }
 
 export function validateSnapshot(snap) {
@@ -302,6 +304,7 @@ export async function replaceAll(snap) {
     lastChange: snap.lastChange || 0, lastBackup: Date.now(), seeded: true,
     filters: snap.filters && typeof snap.filters === 'object' ? snap.filters : {},
     syncedTo: snap.createdAt,
+    kontaktNameOrder: snap.settings?.kontaktNameOrder === 'nv' ? 'nv' : 'vn',
   };
   // Stand vor dem Restore (für Rollback); die betroffenen Meta-Schlüssel ergeben sich aus metaPut
   const prevStores = {};
