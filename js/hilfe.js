@@ -2,6 +2,7 @@
 import { h } from './util.js';
 import { printNode } from './ui.js';
 import { VERSION } from './version.js';
+import { ALTE_BUCHUNGEN } from './features.js';
 
 const sec = (title, ...kids) => h('section', { class: 'help-sec' }, h('h3', {}, title), ...kids);
 const ul = (...items) => h('ul', {}, ...items.map((i) => h('li', {}, i)));
@@ -94,7 +95,7 @@ export function helpContent() {
         '„VJ-Vergleich“ zeigt zusätzlich die Vorjahreswerte und die Differenz.',
         'Perioden: Einnahmen und Ausgaben nach Kategorie, zusätzlich die Einnahmen nach Zahlungsart (Bar/Stiftung). Es wird je Position gerechnet, die Summen entsprechen der Summe aller Beträge.',
         'Kategorien: Eine Lieferantenzeile antippen zeigt die Aufteilung nach Buchungskategorie. „Anzahl“ zählt Buchungen, nicht Positionen.',
-        'Kundenliste: nach Buchungskategorie (Mehrfachauswahl) und Zahlungsart (Vorgabe Stiftung, oder Bar/Alle); Beträge je Kunde und Tag werden standardmässig zusammengefasst (ohne Kategorie), abschaltbar für die Einzelpositionen; die Auswahl wird nicht gespeichert. Solange es noch alte Buchungen gibt (vor der Migration), lässt sich oben zwischen „Neu“ und „Alt (vor Migration)“ wählen; „Alt“ zeigt die alten Buchungen mit ihrer Kategorie (Vorgabe Stiftung) und eignet sich zum Vergleich mit den neuen Daten. Die Option verschwindet, sobald die alte Struktur entfernt ist. Vorgabe-Zeitraum Vormonat, gruppiert nach Name und Vorname mit Kategorie und Stock des Kunden, Buchungen aufsteigend nach Datum, Total je Kunde.',
+        `Kundenliste: nach Buchungskategorie (Mehrfachauswahl) und Zahlungsart (Vorgabe Stiftung, oder Bar/Alle); Beträge je Kunde und Tag werden standardmässig zusammengefasst (ohne Kategorie), abschaltbar für die Einzelpositionen; die Auswahl wird nicht gespeichert.${ALTE_BUCHUNGEN ? ` Solange es noch alte Buchungen gibt (vor der Migration), lässt sich oben zwischen „Neu“ und „Alt (vor Migration)“ wählen; „Alt“ zeigt die alten Buchungen mit ihrer Kategorie (Vorgabe Stiftung) und eignet sich zum Vergleich mit den neuen Daten. Die Option verschwindet, sobald die alte Struktur entfernt ist.` : ''} Vorgabe-Zeitraum Vormonat, gruppiert nach Name und Vorname mit Kategorie und Stock des Kunden, Buchungen aufsteigend nach Datum, Total je Kunde.`,
         'Treuhänder: immer ein ganzes Jahr (Vorgabe: Vorjahr), Ebene Einzelbuchung, Tag, Monat (Vorgabe) oder Jahr. Bei Monat steht der letzte Tag des Monats, bei Jahr der 31.12. Je Zusammenfassungsebene (z. B. je Monat) sind Bar und Stiftung getrennt ausgewiesen (Spalte „Zahlungsart“, nur bei Kunden). Bei Kunden werden weder Name noch Buchungstext exportiert, bei Lieferanten der Name. Ein Hinweis erscheint, wenn eine Buchung nicht zum Kontakttyp passt.',
       )),
 
@@ -102,8 +103,10 @@ export function helpContent() {
       ul(
         'Eigene Firma (erscheint auf Quittungen), Start (Menü oder Buchung nach „Daten prüfen“), Standard-Speicherbutton bei Kunden/Lieferanten, Gerätename, Sicherungs-Optionen, PIN ändern.',
         'Kategorien: neu, ändern, löschen; Löschen nur, wenn sie nirgends verwendet werden. Die frühere Kategorie „Stiftung“ wird bei der Erfassung nicht mehr angeboten; sie bleibt bestehen, solange alte Buchungen sie verwenden.',
-        h('span', {}, b('Buchungen migrieren (einmalig): '), 'Einstellungen → „Buchungen migrieren“ → „Migration öffnen“. Die bisherigen Buchungen (eine Kategorie je Buchung) werden in die neue Struktur übernommen: Buchungen eines Kunden am selben Tag werden zu einer Buchung zusammengefasst, Stiftung-Buchungen werden aufgeteilt (über CHF 91.00: 91.00 Podologie und der Rest Verkauf; genau 91.00 oder negativ: Podologie; darunter: Verkauf; alle mit „Stiftung“). Der Dialog zeigt je Vorschlag „Alt“ und „Neu“ sowie Kontrollsummen; Auffälliges (⚠) ist nicht vorgewählt und muss bestätigt werden. Es wird nur übernommen, was gewählt ist und wenn die Summen alt und neu übereinstimmen. Vorher eine Datensicherung erstellen.'),
-        'Die alten Buchungen werden nie verändert. Die Migration lässt sich wiederholen: „Neu aufbauen“ verwirft die migrierten Buchungen (von Hand erfasste bleiben) und berechnet die Vorschläge neu. Im Menü weist ein Hinweis auf noch nicht übernommene Buchungen hin. Das Kassenbuch und die Auswertungen zeigen nur übernommene bzw. neu erfasste Buchungen.',
+        ...(ALTE_BUCHUNGEN ? [
+          h('span', {}, b('Buchungen migrieren (einmalig): '), 'Einstellungen → „Buchungen migrieren“ → „Migration öffnen“. Die bisherigen Buchungen (eine Kategorie je Buchung) werden in die neue Struktur übernommen: Buchungen eines Kunden am selben Tag werden zu einer Buchung zusammengefasst, Stiftung-Buchungen werden aufgeteilt (über CHF 91.00: 91.00 Podologie und der Rest Verkauf; genau 91.00 oder negativ: Podologie; darunter: Verkauf; alle mit „Stiftung“). Der Dialog zeigt je Vorschlag „Alt“ und „Neu“ sowie Kontrollsummen; Auffälliges (⚠) ist nicht vorgewählt und muss bestätigt werden. Es wird nur übernommen, was gewählt ist und wenn die Summen alt und neu übereinstimmen. Vorher eine Datensicherung erstellen.'),
+          'Die alten Buchungen werden nie verändert. Die Migration lässt sich wiederholen: „Neu aufbauen“ verwirft die migrierten Buchungen (von Hand erfasste bleiben) und berechnet die Vorschläge neu. Im Menü weist ein Hinweis auf noch nicht übernommene Buchungen hin. Das Kassenbuch und die Auswertungen zeigen nur übernommene bzw. neu erfasste Buchungen.',
+        ] : []),
       )),
 
     sec('10. Notizen',
