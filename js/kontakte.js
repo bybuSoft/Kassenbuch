@@ -60,7 +60,7 @@ function showKontaktBuchungen(k) {
     const bs = db.buchungenOf(k.id).sort((a, b) => (a.datum === b.datum ? (b.created || 0) - (a.created || 0) : a.datum < b.datum ? 1 : -1));
     const total = bs.reduce((s, b) => s + db.posSum(b), 0);
     const list = h('div', { class: 'list' }, ...(bs.length ? bs.map((b) => h('div', { class: 'rowwrap' },
-      h('button', { type: 'button', class: 'row', onclick: async () => { await openBuchung(b); draw(); } },
+      h('button', { type: 'button', class: 'row', onclick: async () => { await openBuchung(b, { fixed: true }); draw(); } },
         h('div', { class: 'row-main' }, h('strong', {}, fmtDate(b.datum)), h('span', { class: db.posSum(b) < 0 ? 'out' : 'in' }, chf(db.posSum(b)))),
         h('div', { class: 'row-sub muted' }, [db.posText(b), b.text].filter(Boolean).join(' · '))),
       db.artOfBuchung(b) === 'einnahme' && db.posSum(b) > 0 ? h('button', { type: 'button', class: 'print-btn', title: 'Quittung drucken', 'aria-label': 'Quittung drucken', onclick: () => printQuittung(b) }, '🖨') : null))
@@ -69,7 +69,7 @@ function showKontaktBuchungen(k) {
   };
   draw();
   return showModal({ title: `Buchungen: ${db.kontaktListName(k)}`, wide: true, body,
-    buttons: [{ label: 'Zurück' }, { label: '+ Neu', cls: 'primary', onClick: async () => { await openBuchung(null, { kontaktId: k.id }); draw(); return false; } }] }).closed;
+    buttons: [{ label: 'Zurück' }, { label: '+ Neu', cls: 'primary', onClick: async () => { await openBuchung(null, { kontaktId: k.id, fixed: true }); draw(); return false; } }] }).closed;
 }
 
 /** «Ausgeben»: Zeitraum wählen (wie bei den Auswertungen), dann Kontaktblatt drucken */

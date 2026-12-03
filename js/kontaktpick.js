@@ -5,7 +5,7 @@ import { confirmDlg } from './ui.js';
 import { editKontakt } from './kontakte.js';
 
 /** Kunde/Lieferant wählen. Vorschläge erscheinen erst nach Eingabe. */
-export function kontaktPicker({ getId, onSelect, onClear }) {
+export function kontaktPicker({ getId, onSelect, onClear, fixed = false }) {
   const box = h('div', { class: 'kontaktpick' });
   const draw = (focus = false) => {
     const k = db.data.kontakt.get(getId());
@@ -13,8 +13,8 @@ export function kontaktPicker({ getId, onSelect, onClear }) {
     if (k) {
       box.replaceChildren(h('span', { class: 'lbl' }, k.istLieferant ? 'Lieferant' : 'Kunde'),
         h('div', { class: 'chip' }, h('strong', {}, db.kontaktListName(k)),
-          h('button', { type: 'button', class: 'btn small', onclick: () => { onClear(); draw(true); } }, 'Ändern'),
-          db.isDummy(k) ? null : h('button', { type: 'button', class: 'btn small', onclick: async () => { await editKontakt({ id: k.id, startEdit: true, lockType: k.istLieferant ? 'lieferant' : 'kunde' }); draw(); } }, 'Bearbeiten')));
+          fixed ? null : h('button', { type: 'button', class: 'btn small', onclick: () => { onClear(); draw(true); } }, 'Ändern'),
+          fixed || db.isDummy(k) ? null : h('button', { type: 'button', class: 'btn small', onclick: async () => { await editKontakt({ id: k.id, startEdit: true, lockType: k.istLieferant ? 'lieferant' : 'kunde' }); draw(); } }, 'Bearbeiten')));
       return;
     }
     const input = h('input', { type: 'text', placeholder: 'Kunde oder Lieferant suchen…', autocomplete: 'off', 'aria-label': label });
