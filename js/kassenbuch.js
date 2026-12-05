@@ -3,7 +3,7 @@ import * as db from './db.js';
 import { h, uuid, chf, today, fmtDate, normalize } from './util.js';
 import { showModal, confirmDlg, field, toast, printNode } from './ui.js';
 import { periodBar } from './periodbar.js';
-import { kontaktPicker, positionenEditor, defaultRows, prefillRows, rowsFromPositionen, kategorienFor, confirmBuchungDup, confirmNullBetrag } from './kontaktpick.js';
+import { kontaktPicker, positionenEditor, defaultRows, prefillRows, rowsFromPositionen, kategorienFor, confirmBuchungDup, confirmNullBetrag, hatNullBetrag } from './kontaktpick.js';
 import { beenden } from './backup.js';
 import { nav } from './nav.js';
 import { printQuittung } from './quittung.js';
@@ -140,7 +140,7 @@ async function buchungDialog(existing, { kontaktId: preKontakt = null, startEdit
     // Felder der bestehenden Buchung (test, migriert, quellen …) bleiben erhalten; eine bearbeitete migrierte Buchung wird als geändert markiert
     const b = { ...(ex || {}), id: ex ? ex.id : uuid(), datum: datum.value, kontaktId, text: text.value.trim(), created: ex ? ex.created : Date.now(), positionen: r.positionen };
     if (ex?.migriert) b.geaendert = Date.now();
-    if (db.posSum(b) === 0 && !(await confirmNullBetrag())) return false;
+    if (hatNullBetrag(b) && !(await confirmNullBetrag())) return false;
     if (!(await confirmBuchungDup(b))) return false;
     await db.put('buchung2', b);
     toast('Buchung gespeichert');

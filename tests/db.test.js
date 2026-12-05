@@ -157,6 +157,9 @@ test('Vorbelegung nach Kontaktwahl: letzte Buchung bzw. Standard je Typ', async 
   const ausg = [...db.data.buchungskategorie.values()].find((c) => c.art === 'ausgabe').id;
   await db.put('buchung2', { id: 'b3', datum: '2026-11-02', kontaktId: l.id, text: '', created: 3, positionen: [{ kategorieId: ausg, betrag: -1000, stiftung: false }, { kategorieId: ausg, betrag: -500, stiftung: false }] });
   assert.equal(prefillRows(l).length, 2, 'Lieferant: alle Positionen der letzten Buchung');
+  // Positionen mit Betrag 0 werden nicht als Vorschlag übernommen (Betrag leer), Kategorie bleibt
+  await db.put('buchung2', { id: 'b6', datum: '2026-11-05', kontaktId: k.id, text: '', created: 6, positionen: [{ kategorieId: pod, betrag: 0, stiftung: false }, { kategorieId: verk, betrag: 1290, stiftung: false }] });
+  assert.deepEqual(prefillRows(k).map((r) => [r.kategorieId, r.betrag]), [[pod, ''], [verk, '12.90']]);
 });
 
 test('Dublettenprüfung Kontakte: gleicher Name + PLZ/Telefon/E-Mail', async () => {
