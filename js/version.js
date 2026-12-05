@@ -2,12 +2,13 @@
 // (die Zeichen nach dem letzten "-" im Branch-Namen, z. B. claude/festive-cray-4a3xvr -> 4a3xvr).
 // BRANCH_CODE wird beim Commit automatisch gesetzt (tools/set-version.sh, Hook in .githooks/).
 export const MAJOR = 0;
-export const MINOR = 59;
+export const MINOR = 60;
 export const BRANCH_CODE = 'p07t7b';
 export const VERSION = `${MAJOR}.${MINOR}.${BRANCH_CODE}`;
 
 // Kurze Beschreibung je Änderung (neueste zuerst)
 export const CHANGES = [
+  { v: '0.60', text: 'Fehler behoben: im Buchungsdialog erschien unter den Zeilen der Text «null», wenn «+ Zeile» ausgeblendet war.' },
   { v: '0.59', text: 'Buchungsdialoge: leeres Betragsfeld bleibt ganz leer (kein grauer Platzhalter).' },
   { v: '0.58', text: 'Buchungsdialoge: leeres Betragsfeld zeigt eine schwache graue 0. Positionen mit Betrag 0 werden nicht als Vorschlag übernommen (Betrag leer); 0 muss ausdrücklich erfasst und bestätigt werden (Rückfrage bei jeder Position mit 0). «+ Zeile» erscheint nur, solange es noch Buchungskategorien ohne Zeile gibt.' },
   { v: '0.57', text: 'Buchungsseite und Buchungsdialog: Buttons «Ändern» und «Bearbeiten» beim gewählten Kunden/Lieferanten entfernt.' },

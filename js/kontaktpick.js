@@ -141,8 +141,7 @@ export function positionenEditor({ rows, getKontakt, onEnterLast }) {
     // «+ Zeile» nur, solange es noch Buchungskategorien ohne Zeile gibt
     const used = new Set(rows.map((r) => r.kategorieId).filter(Boolean));
     const canAdd = cats.some((c) => !used.has(c.id));
-    el.replaceChildren(...rowEls,
-      !canAdd ? null : h('button', { type: 'button', class: 'btn small', onclick: () => { rows.push(leereZeile({ sign: rows.at(-1)?.sign || '+' })); draw(); inputs.at(-1)?.focus(); } }, '+ Zeile'));
+    el.replaceChildren(...rowEls, ...(!canAdd ? [] : [h('button', { type: 'button', class: 'btn small', onclick: () => { rows.push(leereZeile({ sign: rows.at(-1)?.sign || '+' })); draw(); inputs.at(-1)?.focus(); } }, '+ Zeile')]));
   };
   draw();
   return {
