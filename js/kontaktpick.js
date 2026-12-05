@@ -5,16 +5,14 @@ import { confirmDlg } from './ui.js';
 import { editKontakt } from './kontakte.js';
 
 /** Kunde/Lieferant wählen. Vorschläge erscheinen erst nach Eingabe. */
-export function kontaktPicker({ getId, onSelect, onClear }) {
+export function kontaktPicker({ getId, onSelect }) {
   const box = h('div', { class: 'kontaktpick' });
   const draw = (focus = false) => {
     const k = db.data.kontakt.get(getId());
     const label = 'Kunde / Lieferant';
     if (k) {
       box.replaceChildren(h('span', { class: 'lbl' }, k.istLieferant ? 'Lieferant' : 'Kunde'),
-        h('div', { class: 'chip' }, h('strong', {}, db.kontaktListName(k)),
-          h('button', { type: 'button', class: 'btn small', onclick: () => { onClear(); draw(true); } }, 'Ändern'),
-          db.isDummy(k) ? null : h('button', { type: 'button', class: 'btn small', onclick: async () => { await editKontakt({ id: k.id, lockType: k.istLieferant ? 'lieferant' : 'kunde' }); draw(); } }, 'Bearbeiten')));
+        h('div', { class: 'chip' }, h('strong', {}, db.kontaktListName(k))));
       return;
     }
     const input = h('input', { type: 'text', placeholder: 'Kunde oder Lieferant suchen…', autocomplete: 'off', 'aria-label': label });
@@ -47,7 +45,7 @@ export function kontaktPicker({ getId, onSelect, onClear }) {
 
 /** Betragsfeld: erster Klick markiert den ganzen Betrag (direkt überschreibbar), der zweite setzt den Cursor */
 function betragInput(value = '') {
-  const input = h('input', { type: 'text', inputmode: 'decimal', placeholder: '0.00', value, autocomplete: 'off', 'aria-label': 'Betrag in CHF' });
+  const input = h('input', { type: 'text', inputmode: 'decimal', value, autocomplete: 'off', 'aria-label': 'Betrag in CHF' });
   let fresh = false;
   input.addEventListener('focus', () => { fresh = true; setTimeout(() => { input.select(); }, 0); setTimeout(() => { fresh = false; }, 600); });
   input.addEventListener('blur', () => { fresh = false; });
@@ -80,7 +78,8 @@ export function prefillRows(kontakt, excludeId = null) {
   const last = db.buchungenOf(kontakt.id).filter((b) => b.id !== excludeId).sort((a, b) => (b.created || 0) - (a.created || 0))[0];
   if (!last) return defaultRows(kontakt);
   const valid = new Set(kategorienFor(kontakt).map((c) => c.id));
-  const rows = rowsFromPositionen(last.positionen.filter((p) => valid.has(p.kategorieId)));
+  // Positionen mit Betrag 0 werden nicht als Vorschlag übernommen (Betrag leer): 0 muss ausdrücklich erfasst werden
+  const rows = rowsFromPositionen(last.positionen.filter((p) => valid.has(p.kategorieId))).map((r) => (parseBetrag(r.betrag) === 0 ? { ...r, betrag: '' } : r));
   if (kontakt.istLieferant) return rows.length ? rows : defaultRows(kontakt);
   for (const n of ['Podologie', 'Verkauf']) {
     const c = katByName(n);
@@ -120,7 +119,7 @@ export function positionenEditor({ rows, getKontakt, onEnterLast }) {
     const showStiftung = !!k && !k.istLieferant; // Stiftung gibt es nur bei Kunden
     inputs.length = 0;
     const rowEls = rows.map((r, i) => {
-      const katSel = h('select', { 'aria-label': 'Buchungskategorie', onchange: () => { r.kategorieId = katSel.value; } },
+      const katSel = h('select', { 'aria-label': 'Buchungskategorie', onchange: () => { r.kategorieId = katSel.value; draw(); } },
         h('option', { value: '' }, k ? '– Kategorie wählen –' : '– zuerst Kontakt wählen –'), ...cats.map((c) => h('option', { value: c.id }, c.name)));
       if (r.kategorieId && !cats.some((c) => c.id === r.kategorieId)) r.kategorieId = '';
       katSel.value = r.kategorieId;
@@ -139,8 +138,10 @@ export function positionenEditor({ rows, getKontakt, onEnterLast }) {
       return h('div', { class: 'posrow' }, katSel, signSel, inp,
         showStiftung ? h('label', { class: 'check stift' }, stift, h('span', {}, 'Stiftung')) : null, del);
     });
-    el.replaceChildren(...rowEls,
-      h('button', { type: 'button', class: 'btn small', onclick: () => { rows.push(leereZeile({ sign: rows.at(-1)?.sign || '+' })); draw(); inputs.at(-1)?.focus(); } }, '+ Zeile'));
+    // «+ Zeile» nur, solange es noch Buchungskategorien ohne Zeile gibt
+    const used = new Set(rows.map((r) => r.kategorieId).filter(Boolean));
+    const canAdd = cats.some((c) => !used.has(c.id));
+    el.replaceChildren(...rowEls, ...(!canAdd ? [] : [h('button', { type: 'button', class: 'btn small', onclick: () => { rows.push(leereZeile({ sign: rows.at(-1)?.sign || '+' })); draw(); inputs.at(-1)?.focus(); } }, '+ Zeile')]));
   };
   draw();
   return {
@@ -158,7 +159,9 @@ export function positionenEditor({ rows, getKontakt, onEnterLast }) {
 }
 
 /** Warnung bei Betrag 0: true = trotzdem speichern, false = abbrechen. */
-export const confirmNullBetrag = () => confirmDlg('Der Betrag ist 0.00. Soll die Buchung trotzdem gespeichert werden?', { title: 'Betrag 0', ok: 'Trotzdem speichern', cancel: 'Abbrechen' });
+/** Enthält die Buchung eine Position mit Betrag 0? (0 muss ausdrücklich erfasst und bestätigt werden) */
+export const hatNullBetrag = (b) => (b.positionen || []).some((p) => p.betrag === 0);
+export const confirmNullBetrag = () => confirmDlg('Ein Betrag ist 0.00. Soll die Buchung trotzdem gespeichert werden?', { title: 'Betrag 0', ok: 'Trotzdem speichern', cancel: 'Abbrechen' });
 
 /** Dublettenprüfung für eine Buchung: true = speichern (kein Treffer oder trotzdem bestätigt). */
 export async function confirmBuchungDup(b) {

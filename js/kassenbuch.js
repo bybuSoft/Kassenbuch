@@ -3,7 +3,7 @@ import * as db from './db.js';
 import { h, uuid, chf, today, fmtDate, normalize } from './util.js';
 import { showModal, confirmDlg, field, toast, printNode } from './ui.js';
 import { periodBar } from './periodbar.js';
-import { kontaktPicker, positionenEditor, defaultRows, prefillRows, rowsFromPositionen, kategorienFor, confirmBuchungDup, confirmNullBetrag } from './kontaktpick.js';
+import { kontaktPicker, positionenEditor, defaultRows, prefillRows, rowsFromPositionen, kategorienFor, confirmBuchungDup, confirmNullBetrag, hatNullBetrag } from './kontaktpick.js';
 import { beenden } from './backup.js';
 import { nav } from './nav.js';
 import { printQuittung } from './quittung.js';
@@ -89,14 +89,30 @@ export function buchungRow(b, sub, amount = db.posSum(b)) {
     quittung ? h('button', { type: 'button', class: 'print-btn', title: 'Quittung drucken', 'aria-label': 'Quittung drucken', onclick: () => printQuittung(b) }, '🖨') : null);
 }
 
-/** Buchungsdialog (neu oder bearbeiten) */
-export async function openBuchung(existing) {
+/**
+ * Buchungsdialog. Eine bestehende Buchung öffnet im Anzeigemodus (Felder gesperrt: Zurück, Bearbeiten, Ausgeben, Löschen);
+ * «Bearbeiten» schaltet auf editierbar (Zurück, Speichern), beide führen zurück in den Anzeigemodus.
+ * opts.kontaktId: Kontakt für eine neue Buchung vorwählen; opts.startEdit: bestehende Buchung direkt editierbar öffnen.
+ */
+export async function openBuchung(existing, opts = {}) {
+  let cur = existing, o = opts;
+  for (;;) {
+    const r = await buchungDialog(cur, o);
+    if (r === 'again') { cur = null; o = { kontaktId: o.kontaktId }; continue; } // «Speichern & weitere»: neue Erfassung
+    if (r && r.view) { cur = db.data.buchung2.get(cur.id); o = {}; if (cur) continue; } // zurück in den Anzeigemodus
+    break;
+  }
+  nav.refresh();
+}
+
+async function buchungDialog(existing, { kontaktId: preKontakt = null, startEdit = false } = {}) {
   const ex = existing ? { ...existing } : null;
-  let kontaktId = ex ? ex.kontaktId : null;
+  let kontaktId = ex ? ex.kontaktId : preKontakt;
+  let editing = !ex || startEdit;
 
   const datum = h('input', { type: 'date', value: ex ? ex.datum : today(), required: true });
   const text = h('input', { type: 'text', value: ex ? ex.text || '' : '', placeholder: 'optional', autocomplete: 'off' });
-  const rows = ex ? rowsFromPositionen(ex.positionen) : defaultRows(null);
+  const rows = ex ? rowsFromPositionen(ex.positionen) : preKontakt ? prefillRows(db.data.kontakt.get(preKontakt)) : defaultRows(null);
   const editor = positionenEditor({ rows, getKontakt: () => db.data.kontakt.get(kontaktId), onEnterLast: () => text.focus() });
   const rowsBlank = () => rows.every((r) => !String(r.betrag).trim());
   const picker = kontaktPicker({
@@ -110,20 +126,11 @@ export async function openBuchung(existing) {
       picker.draw();
       editor.focusFirst();
     },
-    onClear: () => { kontaktId = null; editor.draw(); },
   });
   picker.draw();
 
-  const body = h('div', { class: 'stack' }, field('Datum', datum), picker.el, editor.el, field('Buchungstext', text));
-
-  const buttons = [];
-  if (ex) {
-    buttons.push({ label: 'Löschen', cls: 'danger left', onClick: async (ctl) => {
-      if (!(await confirmDlg('Diese Buchung wirklich löschen?', { title: 'Buchung löschen', ok: 'Löschen', danger: true }))) return false;
-      await db.del('buchung2', ex.id); toast('Buchung gelöscht'); ctl.close('deleted'); return false;
-    } });
-  }
-  buttons.push({ label: 'Abbrechen', value: null });
+  const body = h('fieldset', { class: 'stack view-lock' }, field('Datum', datum), picker.el, editor.el, field('Buchungstext', text));
+  body.disabled = !editing;
   const save = async (again) => {
     if (!datum.value) { toast('Bitte ein Datum wählen.', 'err'); return false; }
     const k = db.data.kontakt.get(kontaktId);
@@ -133,17 +140,34 @@ export async function openBuchung(existing) {
     // Felder der bestehenden Buchung (test, migriert, quellen …) bleiben erhalten; eine bearbeitete migrierte Buchung wird als geändert markiert
     const b = { ...(ex || {}), id: ex ? ex.id : uuid(), datum: datum.value, kontaktId, text: text.value.trim(), created: ex ? ex.created : Date.now(), positionen: r.positionen };
     if (ex?.migriert) b.geaendert = Date.now();
-    if (db.posSum(b) === 0 && !(await confirmNullBetrag())) return false;
+    if (hatNullBetrag(b) && !(await confirmNullBetrag())) return false;
     if (!(await confirmBuchungDup(b))) return false;
     await db.put('buchung2', b);
     toast('Buchung gespeichert');
-    return again ? 'again' : 'saved';
+    return again ? 'again' : ex ? { view: true } : 'saved';
   };
-  if (!ex) buttons.push({ label: 'Speichern & weitere', onClick: () => save(true) });
-  buttons.push({ label: 'Speichern', cls: 'primary', onClick: () => save(false) });
+  const quittung = !!ex && db.artOfBuchung(ex) === 'einnahme' && db.posSum(ex) > 0; // «Ausgeben» = Quittung (nur positive Einnahmen)
+  const viewButtons = () => [
+    { label: 'Zurück', value: null, row: 1, grow: true },
+    { label: 'Bearbeiten', cls: 'primary', row: 1, grow: true, onClick: async (c) => { setEditing(c, true); return false; } },
+    { label: 'Ausgeben', row: 2, disabled: !quittung, onClick: async () => { await printQuittung(ex); return false; } },
+    { label: 'Löschen', cls: 'danger', row: 2, onClick: async (c) => {
+      if (!(await confirmDlg('Diese Buchung wirklich löschen?', { title: 'Buchung löschen', ok: 'Löschen', danger: true }))) return false;
+      await db.del('buchung2', ex.id); toast('Buchung gelöscht'); c.close('deleted'); return false;
+    } },
+  ];
+  const editButtons = () => [
+    { label: 'Zurück', value: { view: true }, row: 1, grow: true },
+    { label: 'Speichern', cls: 'primary', row: 1, grow: true, onClick: () => save(false) },
+  ];
+  const setEditing = (c, on) => {
+    editing = on; body.disabled = !on;
+    c.setTitle(on ? 'Buchung bearbeiten' : 'Buchung');
+    c.setButtons(on ? editButtons() : viewButtons());
+  };
+  const buttons = ex ? (editing ? editButtons() : viewButtons())
+    : [{ label: 'Abbrechen', value: null }, { label: 'Speichern & weitere', onClick: () => save(true) }, { label: 'Speichern', cls: 'primary', onClick: () => save(false) }];
 
-  const ctl = showModal({ title: ex ? 'Buchung bearbeiten' : 'Neue Buchung', body, buttons });
-  const r = await ctl.closed;
-  nav.refresh();
-  if (r === 'again') openBuchung(null);
+  const ctl = showModal({ title: ex ? (editing ? 'Buchung bearbeiten' : 'Buchung') : 'Neue Buchung', body, buttons });
+  return ctl.closed;
 }

@@ -173,3 +173,10 @@ input[aria-invalid=true]{border-color:#c0392b;box-shadow:0 0 0 1px #c0392b}
 .mig-row.warn{background:var(--notice)}
 .mig-row input{margin-top:4px;flex:none}
 .miglist{max-height:45vh;overflow:auto}
+
+/* Kontakt-Dialog: Anzeigemodus (Felder gesperrt) */
+fieldset.view-lock{border:0;padding:0;margin:0;min-width:0}
+fieldset.view-lock:disabled input:not([type=checkbox]),fieldset.view-lock:disabled select,fieldset.view-lock:disabled textarea{background:transparent;border-color:transparent;color:inherit;opacity:1;-webkit-text-fill-color:currentColor}
+fieldset.view-lock:disabled .comm-add,fieldset.view-lock:disabled .icon-btn{display:none}
+fieldset.view-lock:disabled textarea+button{display:none}
+
