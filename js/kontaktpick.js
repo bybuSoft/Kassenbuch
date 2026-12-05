@@ -45,7 +45,7 @@ export function kontaktPicker({ getId, onSelect }) {
 
 /** Betragsfeld: erster Klick markiert den ganzen Betrag (direkt überschreibbar), der zweite setzt den Cursor */
 function betragInput(value = '') {
-  const input = h('input', { type: 'text', inputmode: 'decimal', placeholder: '0', value, autocomplete: 'off', 'aria-label': 'Betrag in CHF' });
+  const input = h('input', { type: 'text', inputmode: 'decimal', value, autocomplete: 'off', 'aria-label': 'Betrag in CHF' });
   let fresh = false;
   input.addEventListener('focus', () => { fresh = true; setTimeout(() => { input.select(); }, 0); setTimeout(() => { fresh = false; }, 600); });
   input.addEventListener('blur', () => { fresh = false; });

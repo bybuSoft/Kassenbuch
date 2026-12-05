@@ -180,5 +180,3 @@ fieldset.view-lock:disabled input:not([type=checkbox]),fieldset.view-lock:disabl
 fieldset.view-lock:disabled .comm-add,fieldset.view-lock:disabled .icon-btn{display:none}
 fieldset.view-lock:disabled textarea+button{display:none}
 
-/* Betragsfelder: leer = schwache graue 0 */
-.posedit input::placeholder{color:var(--muted);opacity:.45}
