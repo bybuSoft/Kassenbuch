@@ -98,6 +98,12 @@ export function einstellungenScreen() {
           : h('p', { class: 'muted' }, 'Ein fester Standardordner kann auf iPhone/iPad nicht eingestellt werden (Einschränkung von Safari). Beim Sichern „In Dateien sichern“ wählen – iOS merkt sich meist den zuletzt benutzten Ordner. Auf Desktop-Chrome/Edge ist die Einstellung möglich.'),
         h('div', { class: 'presets' }, h('button', { class: 'btn', disabled: offline(), onclick: () => startBackup() }, 'Sicherung erstellen'), h('button', { class: 'btn', disabled: offline(), onclick: () => startRestore() }, 'Restore aus Datei')),
         offline() ? h('p', { class: 'muted' }, 'Ohne Internet sind Sicherung und Restore nicht möglich.') : null),
+      db.altBuchungen.count ? h('div', { class: 'card stack' }, h('h3', {}, 'Alte Buchungen'),
+        h('p', { class: 'muted' }, `Auf diesem Gerät liegen noch ${db.altBuchungen.count} alte Buchungen (frühere Struktur, eine Kategorie je Buchung). Sie werden nirgends mehr angezeigt, ausgewertet oder gesichert. Sie bleiben erhalten, bis Sie sie hier löschen. Vorher eine Datensicherung erstellen: sie enthält die alten Buchungen noch (jüngere Sicherungen nicht mehr).`),
+        h('button', { class: 'btn danger', onclick: async () => {
+          if (!(await confirmDlg(`${db.altBuchungen.count} alte Buchungen endgültig von diesem Gerät löschen?\n\nDie neuen Buchungen bleiben unverändert. Das Löschen lässt sich nicht rückgängig machen; nur eine ältere Datensicherung enthält sie noch.`, { title: 'Alte Buchungen löschen', ok: 'Endgültig löschen', danger: true }))) return;
+          const n = db.altBuchungen.count; await db.altBuchungen.loeschen(); toast(`${n} alte Buchungen gelöscht`); nav.refresh();
+        } }, 'Alte Buchungen löschen')) : null,
       h('div', { class: 'card stack' }, h('h3', {}, 'PIN'),
         h('button', { class: 'btn', onclick: async () => {
           const o = h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off' }), n = h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off' });

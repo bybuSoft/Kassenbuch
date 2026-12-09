@@ -8,7 +8,7 @@ export const VERSION = `${MAJOR}.${MINOR}.${BRANCH_CODE}`;
 
 // Kurze Beschreibung je Änderung (neueste zuerst)
 export const CHANGES = [
-  { v: '0.61', text: 'Alte Buchungsstruktur entfernt (Store «buchung», Migration, Umschalter «Neu / Alt», Migrationshinweis; beim Start wird der alte Store gelöscht, die neuen Buchungen bleiben). Alte Sicherungen lassen sich weiter einspielen (alter Store wird ignoriert, fehlendes «buchung2» ist erlaubt). Testdaten-Erzeugung entfernt (Testdaten entfernen bleibt). Namensfelder in der Kundenerfassung: Standard Name / Vorname.' },
+  { v: '0.61', text: 'Alte Buchungsstruktur entfernt (Migration, Umschalter «Neu / Alt», Migrationshinweis): alte Buchungen werden nicht mehr angezeigt, ausgewertet oder gesichert. Der alte Speicher bleibt im Gerät, bis er in den Einstellungen ausdrücklich gelöscht wird (Karte «Alte Buchungen»). Alte Sicherungen lassen sich weiter einspielen (alter Store wird ignoriert, fehlendes «buchung2» ist erlaubt). Testdaten-Erzeugung entfernt (Testdaten entfernen bleibt). Namensfelder in der Kundenerfassung: Standard Name / Vorname.' },
   { v: '0.60', text: 'Fehler behoben: im Buchungsdialog erschien unter den Zeilen der Text «null», wenn «+ Zeile» ausgeblendet war.' },
   { v: '0.59', text: 'Buchungsdialoge: leeres Betragsfeld bleibt ganz leer (kein grauer Platzhalter).' },
   { v: '0.58', text: 'Buchungsdialoge: leeres Betragsfeld zeigt eine schwache graue 0. Positionen mit Betrag 0 werden nicht als Vorschlag übernommen (Betrag leer); 0 muss ausdrücklich erfasst und bestätigt werden (Rückfrage bei jeder Position mit 0). «+ Zeile» erscheint nur, solange es noch Buchungskategorien ohne Zeile gibt.' },

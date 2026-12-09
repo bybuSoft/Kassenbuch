@@ -3,9 +3,10 @@
 import { uuid, normalize, collator, chf } from './util.js';
 
 const DB_NAME = 'kassenbuch';
-const DB_VERSION = 4; // 2: Store „notiz“, 3: Store „buchung2“ (Buchungen mit mehreren Positionen), 4: alter Store „buchung“ entfernt
+const DB_VERSION = 4; // 2: Store „notiz“, 3: Store „buchung2“ (Buchungen mit mehreren Positionen), 4: alter Store „buchung“ wird nicht mehr verwendet
 // „buchung2“: eine Buchung mit mehreren Positionen {kategorieId, betrag, stiftung}. Der frühere Store „buchung“ (eine Kategorie je Buchung)
-// existiert nicht mehr: beim Datenbank-Upgrade wird er gelöscht, in Sicherungen vorhandene alte Buchungen werden beim Restore ignoriert.
+// wird nicht mehr gelesen und nicht mehr gesichert, seine Daten bleiben aber im Gerät, bis man sie in den Einstellungen ausdrücklich löscht
+// (altBuchungen.loeschen). In Sicherungen vorhandene alte Buchungen werden beim Restore ignoriert.
 export const STORES = ['kontakt', 'kommunikation', 'kundenkategorie', 'buchungskategorie', 'buchung2', 'notiz'];
 /** Tabellen, die in jeder Sicherung vorkommen müssen. Fehlen dürfen „notiz“ (Sicherungen vor 0.32), „buchung2“ (vor der Umstellung auf Positionen)
  *  und der alte Store „buchung“ (wird nicht mehr gelesen). */
@@ -33,12 +34,29 @@ const txP = (tx) => new Promise((res, rej) => {
 /** Schliesst die Datenbankverbindung (für Tests, damit die Datenbank neu angelegt werden kann). */
 export function closeDb() { if (idb) { idb.close(); idb = null; } }
 
+/** Alte Buchungen (früherer Store „buchung“): nur noch Anzahl und ausdrückliches Löschen, kein Lesen der Inhalte. */
+export const altBuchungen = {
+  count: 0,
+  async refresh() {
+    if (!idb || !idb.objectStoreNames.contains('buchung')) { this.count = 0; return 0; }
+    this.count = await reqP(idb.transaction('buchung', 'readonly').objectStore('buchung').count());
+    return this.count;
+  },
+  /** Leert den alten Store (unwiderruflich); der leere Store bleibt bestehen. */
+  async loeschen() {
+    if (idb?.objectStoreNames.contains('buchung')) {
+      const tx = idb.transaction('buchung', 'readwrite'); const done = txP(tx);
+      tx.objectStore('buchung').clear(); await done;
+    }
+    return this.refresh();
+  },
+};
+
 export async function init() {
   idb = await new Promise((resolve, reject) => {
     const r = indexedDB.open(DB_NAME, DB_VERSION);
     r.onupgradeneeded = () => {
       for (const s of ALL_STORES) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s, { keyPath: s === 'meta' ? 'key' : 'id' });
-      if (r.result.objectStoreNames.contains('buchung')) r.result.deleteObjectStore('buchung'); // alte Buchungsstruktur (bis Version 3) entfernen
     };
     r.onsuccess = () => resolve(r.result);
     r.onerror = () => reject(r.error);
@@ -56,6 +74,7 @@ async function loadAll() {
     if (s === 'meta') { data.meta = {}; res[i].forEach((m) => { data.meta[m.key] = m.value; }); }
     else { data[s] = new Map(res[i].map((o) => [o.id, o])); }
   });
+  await altBuchungen.refresh();
 }
 
 /** Mehrere Schreiboperationen atomar. ops: {op:'put'|'del', store, obj|id}. touch: lastChange setzen. */

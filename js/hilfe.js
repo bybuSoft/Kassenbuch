@@ -101,6 +101,7 @@ export function helpContent() {
     sec('9. Einstellungen',
       ul(
         'Eigene Firma (erscheint auf Quittungen), Start (Menü oder Buchung nach „Daten prüfen“), Standard-Speicherbutton bei Kunden/Lieferanten, Gerätename, Sicherungs-Optionen, PIN ändern.',
+        'Alte Buchungen (frühere Struktur): Liegen auf einem Gerät noch welche, erscheint eine Karte „Alte Buchungen“ mit Löschen. Sie werden nicht mehr angezeigt oder gesichert und bleiben, bis du sie ausdrücklich löschst.',
         'Kategorien: neu, ändern, löschen; Löschen nur, wenn sie nirgends verwendet werden. Die frühere Kategorie „Stiftung“ wird bei der Erfassung nicht mehr angeboten (Stiftung ist eine Zahlungsart); sie lässt sich hier löschen.',
       )),
 

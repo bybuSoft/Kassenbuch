@@ -229,7 +229,7 @@ test('Alte Sicherungen: alter Store „buchung“ wird ignoriert, fehlendes „b
   assert.throws(() => db.validateSnapshot(leer), /unvollständig/);
 });
 
-test('Datenbank-Upgrade entfernt den alten Store „buchung“ samt Inhalt, die neuen Buchungen bleiben', async () => {
+test('Datenbank-Upgrade behält den alten Store „buchung“; er wird nur auf ausdrücklichen Wunsch geleert, neue Buchungen bleiben', async () => {
   const db = await import('../js/db.js');
   db.closeDb();
   await new Promise((res) => { const r = indexedDB.deleteDatabase('kassenbuch'); r.onsuccess = r.onerror = () => res(); });
@@ -239,6 +239,7 @@ test('Datenbank-Upgrade entfernt den alten Store „buchung“ samt Inhalt, die 
     r.onupgradeneeded = () => {
       for (const s of ['kontakt', 'kommunikation', 'kundenkategorie', 'buchungskategorie', 'buchung', 'buchung2', 'notiz', 'meta']) r.result.createObjectStore(s, { keyPath: s === 'meta' ? 'key' : 'id' });
       r.transaction.objectStore('buchung').put({ id: 'alt1', datum: '2025-01-01', betrag: 100, kontaktId: 'x', kategorieId: 'y' });
+      r.transaction.objectStore('buchung').put({ id: 'alt2', datum: '2025-01-02', betrag: 200, kontaktId: 'x', kategorieId: 'y' });
       r.transaction.objectStore('buchung2').put({ id: 'neu1', datum: '2026-01-01', kontaktId: 'x', positionen: [{ kategorieId: 'y', betrag: 100, stiftung: false }] });
     };
     r.onsuccess = () => { r.result.close(); res(); };
@@ -246,10 +247,19 @@ test('Datenbank-Upgrade entfernt den alten Store „buchung“ samt Inhalt, die 
   });
   await db.init();
   assert.ok(db.data.buchung2.has('neu1'), 'neue Buchung bleibt');
-  assert.ok(!('buchung' in db.data));
-  db.closeDb();
-  const names = await new Promise((res) => { const r = indexedDB.open('kassenbuch'); r.onsuccess = () => { const n = [...r.result.objectStoreNames]; r.result.close(); res(n); }; });
-  assert.ok(!names.includes('buchung'), 'Store „buchung“ gelöscht');
+  assert.ok(!('buchung' in db.data), 'alte Buchungen werden nicht in den Arbeitsspeicher geladen');
+  assert.equal(db.altBuchungen.count, 2, 'alter Store bleibt erhalten, Anzahl bekannt');
+  assert.ok(!('buchung' in db.snapshot().stores), 'alte Buchungen gehen nicht in neue Sicherungen');
+  // Restore einer Sicherung rührt den alten Store nicht an (Testbuchung mit unbekanntem Kontakt vorher entfernen, sonst wäre die Sicherung inkonsistent)
+  await db.del('buchung2', 'neu1');
+  await db.replaceAll(JSON.parse(JSON.stringify(db.snapshot())));
+  assert.equal(db.altBuchungen.count, 2);
+  // ausdrücklich löschen
+  assert.equal(await db.altBuchungen.loeschen(), 0);
+  assert.equal(db.altBuchungen.count, 0);
+  // Neustart: weiterhin 0
+  db.closeDb(); await db.init();
+  assert.equal(db.altBuchungen.count, 0);
 });
 
 test('Namensreihenfolge in der Kundenerfassung: Standard Name/Vorname, Wahl bleibt in der Sicherung', async () => {
