@@ -2,12 +2,13 @@
 // (die Zeichen nach dem letzten "-" im Branch-Namen, z. B. claude/festive-cray-4a3xvr -> 4a3xvr).
 // BRANCH_CODE wird beim Commit automatisch gesetzt (tools/set-version.sh, Hook in .githooks/).
 export const MAJOR = 0;
-export const MINOR = 63;
+export const MINOR = 64;
 export const BRANCH_CODE = 'p07t7b';
 export const VERSION = `${MAJOR}.${MINOR}.${BRANCH_CODE}`;
 
 // Kurze Beschreibung je Änderung (neueste zuerst)
 export const CHANGES = [
+  { v: '0.64', text: 'Infobox: Checkbox «Nicht mehr anzeigen» (Vorgabe aus). Ohne Häkchen erscheint die Box beim nächsten Entsperren wieder.' },
   { v: '0.63', text: 'Infobox nach der PIN-Eingabe (js/infobox.js): zeigt Neuerungen einmal je Inhalt und Gerät, «OK» merkt sich die Kenntnisnahme.' },
   { v: '0.62', text: 'Testdaten-Funktion entfernt (Entwicklermodus, Testmodus, «Testdaten entfernen»). Bereits vorhandene Daten bleiben unverändert.' },
   { v: '0.61', text: 'Alte Buchungsstruktur entfernt (Migration, Umschalter «Neu / Alt», Migrationshinweis): alte Buchungen werden nicht mehr angezeigt, ausgewertet oder gesichert. Der alte Speicher bleibt im Gerät, bis er in den Einstellungen ausdrücklich gelöscht wird (Karte «Alte Buchungen»). Alte Sicherungen lassen sich weiter einspielen (alter Store wird ignoriert, fehlendes «buchung2» ist erlaubt). Testdaten-Erzeugung entfernt (Testdaten entfernen bleibt). Namensfelder in der Kundenerfassung: Standard Name / Vorname.' },
