@@ -4,7 +4,6 @@ import { h, uuid, fmtDateTime } from './util.js';
 import { confirmDlg, promptDlg, showModal, field, checkField, toast, alertDlg, revealCheck } from './ui.js';
 import { editKontakt } from './kontakte.js';
 import { changePin } from './lock.js';
-import { removeTestData, hasTestData } from './testdata.js';
 import { VERSION, CHANGES } from './version.js';
 import { offline } from './net.js';
 import { startBackup, startRestore, folderSupported, backupFolder, chooseBackupFolder, clearBackupFolder, pruneSettings } from './backup.js';
@@ -33,32 +32,10 @@ function kategorieCard(title, store, art) {
 }
 const dupName = (store, art, name, exceptId) => db.kategorienList(store, art).some((c) => c.id !== exceptId && c.name.toLowerCase() === name.toLowerCase());
 
-const removeTest = async () => {
-  if (!(await confirmDlg('Alle Testdaten (als Test markierte Kunden, Lieferanten, Buchungen) entfernen?', { ok: 'Entfernen', danger: true }))) return;
-  const n = await removeTestData(); toast(`Testdaten entfernt (${n} Kontakte)`); nav.refresh();
-};
-
-/** Freigeschaltet (Entwicklermodus): Testmodus und Entfernen von Testdaten */
-const testCard = (test) => h('div', { class: 'card stack' }, h('h3', {}, 'Testdaten (Entwicklermodus)'),
-  checkField('Testdaten: neue Daten als Test markieren', h('input', { type: 'checkbox', checked: !!db.data.meta.testMode,
-    onchange: async (e) => { await db.setMeta('testMode', e.target.checked); toast(e.target.checked ? 'Neue Daten werden als Test markiert' : 'Neue Daten werden normal gespeichert'); nav.refresh(); } })),
-  db.data.meta.testMode ? h('p', { class: 'notice' }, 'Testmodus aktiv: Neue Kontakte und Buchungen sind als Test markiert und können mit „Testdaten entfernen“ gelöscht werden.') : null,
-  h('div', { class: 'presets' },
-    h('button', { class: 'btn danger', disabled: !test, onclick: removeTest }, 'Testdaten entfernen')),
-  h('button', { class: 'btn', onclick: () => { db.devMode.unlocked = false; toast('Entwicklermodus beendet'); nav.refresh(); } }, 'Entwicklermodus beenden'));
-
-// 7x auf den Titel „Einstellungen“ tippen schaltet den Entwicklermodus frei (bis zum Sperren/Beenden der App)
-let taps = 0, lastTap = 0;
-const titleTap = () => {
-  const t = Date.now(); taps = t - lastTap < 1500 ? taps + 1 : 1; lastTap = t;
-  if (taps >= 7) { taps = 0; if (!db.devMode.unlocked) { db.devMode.unlocked = true; toast('Entwicklermodus aktiv (bis zum Schliessen der App)'); nav.refresh(); } }
-};
-
 export function einstellungenScreen() {
-  const test = hasTestData();
   const eig = db.eigene();
   return {
-    title: 'Einstellungen', back: 'menu', actions: [], onTitleTap: titleTap,
+    title: 'Einstellungen', back: 'menu', actions: [],
     node: h('div', { class: 'stack' },
       h('div', { class: 'card stack' }, h('h3', {}, 'Eigene Firma'),
         h('p', {}, h('strong', {}, db.kontaktName(eig)), h('br'), [eig.strasse, [eig.plz, eig.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')),
@@ -113,7 +90,6 @@ export function einstellungenScreen() {
       kategorieCard('Kundenkategorien', 'kundenkategorie'),
       kategorieCard('Buchungskategorien – Einnahmen', 'buchungskategorie', 'einnahme'),
       kategorieCard('Buchungskategorien – Ausgaben', 'buchungskategorie', 'ausgabe'),
-      db.devMode.unlocked ? testCard(test) : null, // Testdaten nur im Entwicklermodus sichtbar
     ),
   };
 }

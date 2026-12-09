@@ -56,7 +56,7 @@ export function buchungScreen() {
   const list = h('div', { class: 'list' });
   if (!recent.length) list.append(h('p', { class: 'muted pad' }, 'Noch keine Buchungen erfasst.'));
   for (const b of recent) {
-    list.append(buchungRow(b, [fmtDate(b.datum), db.posText(b), b.text, b.test ? 'Test' : '']));
+    list.append(buchungRow(b, [fmtDate(b.datum), db.posText(b), b.text]));
   }
 
   setTimeout(() => { if (!document.getElementById('modal-root').children.length && !draft.kontaktId) picker.el.querySelector('input')?.focus(); }, 0);

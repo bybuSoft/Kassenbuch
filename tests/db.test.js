@@ -7,42 +7,6 @@ import { prefillRows, defaultRows } from '../js/kontaktpick.js';
 const cat = (db, art) => [...db.data.buchungskategorie.values()].find((c) => c.art === art);
 const buchung = (db, kontaktId, kategorieId, betrag, id = Math.random().toString(36), stiftung = false) => ({ id, datum: '2026-11-01', kontaktId, text: 'T', created: Date.now(), positionen: [{ kategorieId, betrag, stiftung }] });
 
-test('Testmodus: nur im Entwicklermodus und nur neue Kontakte/Buchungen werden markiert', async () => {
-  const db = await freshDb();
-  await db.setMeta('testMode', true);
-  const real = db.newKontakt({ name: 'Real' });
-  await db.put('kontakt', real);
-  assert.ok(!db.data.kontakt.get(real.id).test, 'gesperrt: keine Markierung');
-
-  db.devMode.unlocked = true;
-  const t = db.newKontakt({ name: 'Test' });
-  await db.put('kontakt', t);
-  assert.equal(db.data.kontakt.get(t.id).test, true);
-
-  // neue Telefonnummer bei echtem Kontakt: nie Test; bei Test-Kontakt: Test
-  await db.put('kommunikation', { id: 'c-real', kontaktId: real.id, typ: 'tel', wert: '1' });
-  await db.put('kommunikation', { id: 'c-test', kontaktId: t.id, typ: 'tel', wert: '2' });
-  assert.ok(!db.data.kommunikation.get('c-real').test);
-  assert.equal(db.data.kommunikation.get('c-test').test, true);
-});
-
-test('Testdaten entfernen: echte Kontakte und deren Kommunikation bleiben', async () => {
-  const db = await freshDb();
-  const { removeTestData, hasTestData } = await import('../js/testdata.js');
-  assert.equal(typeof (await import('../js/testdata.js')).createTestData, 'undefined', 'Testdaten-Erzeugung entfernt');
-  const real = db.newKontakt({ name: 'Real' });
-  await db.put('kontakt', real);
-  await db.put('kommunikation', { id: 'c1', kontaktId: real.id, typ: 'tel', wert: '079' });
-  await db.setMeta('testMode', true); db.devMode.unlocked = true; // Testmodus: neue Daten werden als Test markiert
-  const t = db.newKontakt({ name: 'Test' });
-  await db.put('kontakt', t);
-  await db.put('kommunikation', { id: 'c2', kontaktId: t.id, typ: 'tel', wert: '078' });
-  assert.ok(hasTestData());
-  await removeTestData();
-  assert.ok(!hasTestData());
-  assert.ok(db.data.kontakt.has(real.id) && db.data.kommunikation.has('c1'));
-});
-
 test('Art einer Buchung folgt der Kategorie; Rückzahlung/Gutschrift ändern sie nicht', async () => {
   const db = await freshDb();
   const k = db.newKontakt({ name: 'K' }); await db.put('kontakt', k);

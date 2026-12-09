@@ -9,6 +9,5 @@ export async function freshDb() {
   db.closeDb();
   await new Promise((res) => { const r = indexedDB.deleteDatabase('kassenbuch'); r.onsuccess = r.onerror = () => res(); });
   await db.init();
-  db.devMode.unlocked = false;
   return db;
 }

@@ -34,7 +34,6 @@ Auf dem iPad/iPhone: in Safari öffnen, *Teilen → Zum Home-Bildschirm*.
 - **PIN** als Zugriffsschutz (Cursor steht beim Start sofort im PIN-Feld; pro Gerät; sperrt nach 5 Minuten im Hintergrund). Die PIN ist eine Sperre, **keine Verschlüsselung** der lokalen Daten – die Sicherungsdateien sind verschlüsselt.
 - **Hilfe**: Infos → „Hilfe“ (oben rechts) zeigt die Benutzerhilfe (u. a. Datenübernahme vs. tägliche Erfassung im Detail, Installieren als letzter Punkt), „Drucken / PDF“ druckt sie.
 - **Offline**: Ein Service Worker (`sw.js`) hält die App offlinefähig („Netz zuerst, Cache als Rückfall“, d. h. online ist immer die aktuelle Fassung aktiv).
-- **Testdaten** (nur im Entwicklermodus: 7× auf den Titel „Einstellungen“ tippen, gilt bis zum Schliessen der App): Testmodus (neue Kontakte/Buchungen werden als Test markiert) und Testdaten entfernen. Eine Erzeugung von Testdaten gibt es nicht mehr.
 - **Versionierung**: `js/version.js` – MAJOR.MINOR manuell in `js/version.js` ändern (`MAJOR`, `MINOR`), dritte Stelle = Branch-Code (z. B. 4a3xvr), der bei jedem Commit automatisch aus dem Git-Branch gesetzt wird (`tools/set-version.sh`, Hook in `.githooks/`). In Claude-Code-Sessions aktiviert `.claude/hooks/session-start.sh` den Hook automatisch. In einer eigenen Arbeitskopie einmalig: `git config core.hooksPath .githooks`. Auf master/main bleibt der Code des gemergten Branches stehen. Änderungsbeschreibung auf dem Infos-Screen.
 
 > **Hinweis iPhone/iPad:** In einem normalen Safari-Tab kann iOS lokale Daten nach längerer Nichtnutzung löschen. Die App deshalb über *Teilen → Zum Home-Bildschirm* installieren und regelmässig sichern („Daten prüfen“ zeigt den Stand).
@@ -48,7 +47,7 @@ npm install
 npm test
 ```
 
-Abgedeckt: Dateinamen und „Daten prüfen“, Löschen alter Sicherungen, Verschlüsselung (inkl. manipulierte Kopfdaten), Testmodus/Testdaten entfernen, Restore/Snapshot (auch alte Sicherungen mit dem früheren Store „buchung“ bzw. ohne „buchung2“), Datenbank-Upgrade, Namensreihenfolge, Vorbelegung, Datumseingabe, Treuhänder-Export (Datenschutz, Zusammenfassungsebenen, Zahlungsart), Filter sofort im Speicher.
+Abgedeckt: Dateinamen und „Daten prüfen“, Löschen alter Sicherungen, Verschlüsselung (inkl. manipulierte Kopfdaten), Restore/Snapshot (auch alte Sicherungen mit dem früheren Store „buchung“ bzw. ohne „buchung2“), Datenbank-Upgrade, Namensreihenfolge, Vorbelegung, Datumseingabe, Treuhänder-Export (Datenschutz, Zusammenfassungsebenen, Zahlungsart), Filter sofort im Speicher.
 
 ## Struktur
 
@@ -66,7 +65,7 @@ js/kontakte.js     Kunden-/Lieferantenverwaltung
 js/auswertungen.js Auswertungen und Treuhänder-Export; periodbar.js: Periodenwahl
 js/db.js           IndexedDB + Cache, Referenzielle Integrität, Snapshot/Restore
 js/einstellungen.js Einstellungen, Infos
-js/crypto.js, backup.js, lock.js, xlsx.js, testdata.js, ui.js, util.js, version.js
+js/crypto.js, backup.js, lock.js, xlsx.js, ui.js, util.js, version.js
 ```
 
 ## Datenmodell (alle Verknüpfungen über IDs)
