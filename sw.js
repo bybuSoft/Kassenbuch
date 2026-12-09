@@ -1,10 +1,10 @@
 // Service Worker: macht die App offlinefähig. Strategie „Netz zuerst, Cache als Rückfall“:
 // Online wird immer die aktuelle Fassung geladen (und im Cache abgelegt), offline kommt die zuletzt geladene Fassung aus dem Cache.
-const CACHE = 'kassenbuch-v12';
+const CACHE = 'kassenbuch-v13';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
-  'js/app.js', 'js/auswertungen.js', 'js/backup.js', 'js/buchung.js', 'js/crypto.js', 'js/db.js', 'js/einstellungen.js', 'js/hilfe.js',
+  'js/app.js', 'js/auswertungen.js', 'js/backup.js', 'js/buchung.js', 'js/crypto.js', 'js/db.js', 'js/einstellungen.js', 'js/hilfe.js', 'js/infobox.js',
   'js/kassenbuch.js', 'js/kontaktdruck.js', 'js/kontakte.js', 'js/kontaktpick.js', 'js/lock.js', 'js/menu.js', 'js/nav.js', 'js/net.js', 'js/notizen.js', 'js/periodbar.js', 'js/quittung.js',
   'js/ui.js', 'js/util.js', 'js/version.js', 'js/xlsx.js',
 ];

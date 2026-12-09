@@ -15,6 +15,7 @@ import { auswertungenScreen, resetAuswertungen } from './auswertungen.js';
 import { einstellungenScreen, infosScreen } from './einstellungen.js';
 import { VERSION } from './version.js';
 import { offline, watchNet } from './net.js';
+import { showInfoBox } from './infobox.js';
 
 const app = document.getElementById('app');
 let current = { name: 'lock' };
@@ -88,7 +89,7 @@ function render() {
 }
 
 function showLock() {
-  app.replaceChildren(h('main', { class: 'center lockpos' }, lockScreen(() => { unlocked = true; startCheck = null; nav.go('start'); })));
+  app.replaceChildren(h('main', { class: 'center lockpos' }, lockScreen(() => { unlocked = true; startCheck = null; nav.go('start'); showInfoBox(); })));
 }
 
 nav.go = (name, params) => { if (name === 'auswertungen') resetAuswertungen(); current = { name, params }; render(); };
