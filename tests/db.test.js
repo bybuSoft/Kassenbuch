@@ -28,11 +28,15 @@ test('Testmodus: nur im Entwicklermodus und nur neue Kontakte/Buchungen werden m
 
 test('Testdaten entfernen: echte Kontakte und deren Kommunikation bleiben', async () => {
   const db = await freshDb();
-  const { removeTestData, createTestData, hasTestData } = await import('../js/testdata.js');
+  const { removeTestData, hasTestData } = await import('../js/testdata.js');
+  assert.equal(typeof (await import('../js/testdata.js')).createTestData, 'undefined', 'Testdaten-Erzeugung entfernt');
   const real = db.newKontakt({ name: 'Real' });
   await db.put('kontakt', real);
   await db.put('kommunikation', { id: 'c1', kontaktId: real.id, typ: 'tel', wert: '079' });
-  await createTestData();
+  await db.setMeta('testMode', true); db.devMode.unlocked = true; // Testmodus: neue Daten werden als Test markiert
+  const t = db.newKontakt({ name: 'Test' });
+  await db.put('kontakt', t);
+  await db.put('kommunikation', { id: 'c2', kontaktId: t.id, typ: 'tel', wert: '078' });
   assert.ok(hasTestData());
   await removeTestData();
   assert.ok(!hasTestData());
@@ -192,4 +196,73 @@ test('Filter: nach saveFilter (ohne await) liefert getFilter sofort den neuen We
   assert.equal(db.getFilter('auswertungen').to, '2026-10-31');
   db.saveFilter('kassenbuch', { art: 'einnahme' });
   assert.equal(db.getFilter('auswertungen').from, '2026-10-01', 'andere Filter bleiben erhalten');
+});
+
+test('Alte Sicherungen: alter Store „buchung“ wird ignoriert, fehlendes „buchung2“/„notiz“ ist erlaubt', async () => {
+  const db = await freshDb();
+  const k = db.newKontakt({ name: 'K' }); await db.put('kontakt', k);
+  const snap = JSON.parse(JSON.stringify(db.snapshot()));
+  assert.ok(!('buchung' in snap.stores), 'neue Sicherungen enthalten die alte Struktur nicht mehr');
+  // Sicherung der alten Struktur: mit „buchung“ (eine Kategorie je Buchung), ohne „buchung2“ und ohne „notiz“
+  const cat = [...db.data.buchungskategorie.values()].find((c) => c.art === 'einnahme').id;
+  const alt = JSON.parse(JSON.stringify(snap));
+  delete alt.stores.buchung2; delete alt.stores.notiz;
+  alt.stores.buchung = [{ id: 'a1', datum: '2025-01-02', betrag: 6500, kontaktId: k.id, kategorieId: cat, text: '', created: 1 }];
+  await db.put('buchung2', buchung(db, k.id, cat, 100, 'b1')); // lokal vorhandene neue Buchung wird vom Restore ersetzt
+  await db.replaceAll(alt);
+  assert.equal(db.data.buchung2.size, 0, 'alte Buchungen werden nicht übernommen, keine neuen vorhanden');
+  assert.ok(!('buchung' in db.data), 'kein alter Store im Arbeitsspeicher');
+  assert.ok(db.data.kontakt.has(k.id));
+  // alte Buchung mit unbekannter Kategorie/Kontakt in einer alten Sicherung darf den Restore nicht verhindern
+  const kaputt = JSON.parse(JSON.stringify(alt));
+  kaputt.stores.buchung = [{ id: 'a2', datum: '2025-01-02', betrag: 1, kontaktId: 'gibts-nicht', kategorieId: 'auch-nicht' }];
+  await db.replaceAll(kaputt);
+  assert.ok(db.data.kontakt.has(k.id));
+  // Sicherung mit neuen Buchungen und altem Store zugleich: neue bleiben erhalten
+  const gemischt = JSON.parse(JSON.stringify(snap));
+  gemischt.stores.buchung2 = [buchung(db, k.id, cat, 200, 'n1')];
+  gemischt.stores.buchung = alt.stores.buchung;
+  await db.replaceAll(gemischt);
+  assert.deepEqual([...db.data.buchung2.keys()], ['n1']);
+  // Pflicht-Tabellen müssen weiterhin vorhanden sein
+  const leer = JSON.parse(JSON.stringify(snap)); delete leer.stores.kontakt;
+  assert.throws(() => db.validateSnapshot(leer), /unvollständig/);
+});
+
+test('Datenbank-Upgrade entfernt den alten Store „buchung“ samt Inhalt, die neuen Buchungen bleiben', async () => {
+  const db = await import('../js/db.js');
+  db.closeDb();
+  await new Promise((res) => { const r = indexedDB.deleteDatabase('kassenbuch'); r.onsuccess = r.onerror = () => res(); });
+  // Datenbank in Version 3 anlegen (mit altem Store und einer alten sowie einer neuen Buchung)
+  await new Promise((res, rej) => {
+    const r = indexedDB.open('kassenbuch', 3);
+    r.onupgradeneeded = () => {
+      for (const s of ['kontakt', 'kommunikation', 'kundenkategorie', 'buchungskategorie', 'buchung', 'buchung2', 'notiz', 'meta']) r.result.createObjectStore(s, { keyPath: s === 'meta' ? 'key' : 'id' });
+      r.transaction.objectStore('buchung').put({ id: 'alt1', datum: '2025-01-01', betrag: 100, kontaktId: 'x', kategorieId: 'y' });
+      r.transaction.objectStore('buchung2').put({ id: 'neu1', datum: '2026-01-01', kontaktId: 'x', positionen: [{ kategorieId: 'y', betrag: 100, stiftung: false }] });
+    };
+    r.onsuccess = () => { r.result.close(); res(); };
+    r.onerror = () => rej(r.error);
+  });
+  await db.init();
+  assert.ok(db.data.buchung2.has('neu1'), 'neue Buchung bleibt');
+  assert.ok(!('buchung' in db.data));
+  db.closeDb();
+  const names = await new Promise((res) => { const r = indexedDB.open('kassenbuch'); r.onsuccess = () => { const n = [...r.result.objectStoreNames]; r.result.close(); res(n); }; });
+  assert.ok(!names.includes('buchung'), 'Store „buchung“ gelöscht');
+});
+
+test('Namensreihenfolge in der Kundenerfassung: Standard Name/Vorname, Wahl bleibt in der Sicherung', async () => {
+  const db = await freshDb();
+  assert.equal(db.kontaktNameOrder(), 'nv');
+  await db.setMeta('kontaktNameOrder', 'vn');
+  assert.equal(db.kontaktNameOrder(), 'vn');
+  const snap = JSON.parse(JSON.stringify(db.snapshot()));
+  assert.equal(snap.settings.kontaktNameOrder, 'vn');
+  await db.setMeta('kontaktNameOrder', 'nv');
+  await db.replaceAll(snap);
+  assert.equal(db.kontaktNameOrder(), 'vn', 'explizit gewählte Reihenfolge wird wiederhergestellt');
+  const alt = JSON.parse(JSON.stringify(snap)); delete alt.settings;
+  await db.replaceAll(alt);
+  assert.equal(db.kontaktNameOrder(), 'nv', 'Sicherung ohne Einstellung: Standard Name/Vorname');
 });
