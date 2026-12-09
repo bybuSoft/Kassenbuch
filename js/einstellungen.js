@@ -4,15 +4,11 @@ import { h, uuid, fmtDateTime } from './util.js';
 import { confirmDlg, promptDlg, showModal, field, checkField, toast, alertDlg, revealCheck } from './ui.js';
 import { editKontakt } from './kontakte.js';
 import { changePin } from './lock.js';
-import { createTestData, removeTestData, hasTestData } from './testdata.js';
 import { VERSION, CHANGES } from './version.js';
 import { offline } from './net.js';
 import { startBackup, startRestore, folderSupported, backupFolder, chooseBackupFolder, clearBackupFolder, pruneSettings } from './backup.js';
 import { nav } from './nav.js';
 import { validMail } from './notizen.js';
-import { openMigration } from './migrationui.js';
-import { ALTE_BUCHUNGEN } from './features.js';
-import { offeneAlt, migrierte } from './migration.js';
 
 /** Liste der Kategorien mit Neu/Ändern/Löschen (nur wenn nirgends verwendet) */
 function kategorieCard(title, store, art) {
@@ -36,46 +32,19 @@ function kategorieCard(title, store, art) {
 }
 const dupName = (store, art, name, exceptId) => db.kategorienList(store, art).some((c) => c.id !== exceptId && c.name.toLowerCase() === name.toLowerCase());
 
-const removeTest = async () => {
-  if (!(await confirmDlg('Alle Testdaten (als Test markierte Kunden, Lieferanten, Buchungen) entfernen?', { ok: 'Entfernen', danger: true }))) return;
-  const n = await removeTestData(); toast(`Testdaten entfernt (${n} Kontakte)`); nav.refresh();
-};
-
-/** Freigeschaltet (Entwicklermodus): Testmodus, Erzeugen, Entfernen */
-const testCard = (test) => h('div', { class: 'card stack' }, h('h3', {}, 'Testdaten (Entwicklermodus)'),
-  checkField('Testdaten: neue Daten als Test markieren', h('input', { type: 'checkbox', checked: !!db.data.meta.testMode,
-    onchange: async (e) => { await db.setMeta('testMode', e.target.checked); toast(e.target.checked ? 'Neue Daten werden als Test markiert' : 'Neue Daten werden normal gespeichert'); nav.refresh(); } })),
-  db.data.meta.testMode ? h('p', { class: 'notice' }, 'Testmodus aktiv: Neue Kontakte und Buchungen sind als Test markiert und können mit „Testdaten entfernen“ gelöscht werden.') : null,
-  h('p', { class: 'muted' }, 'Erzeugt 10 Kunden, 2 Lieferanten und Buchungen für jeden Fall (alle Kategorien, mit/ohne Text, eigene Firma, Dublette, Kunde ohne Buchungen).'),
-  h('div', { class: 'presets' },
-    h('button', { class: 'btn', disabled: test, onclick: async () => {
-      if (!db.isEmpty() && !(await confirmDlg('Es sind bereits echte Daten vorhanden. Die Testdaten werden zusätzlich angelegt und sind als Test markiert. Vorher eine Datensicherung erstellen!\n\nTestdaten trotzdem erzeugen?', { title: 'Testdaten erzeugen', ok: 'Erzeugen' }))) return;
-      const r = await createTestData(); toast(`Testdaten erzeugt: ${r.kunden} Kunden, ${r.lieferanten} Lieferanten, ${r.buchungen} Buchungen`); nav.refresh();
-    } }, 'Testdaten erzeugen'),
-    h('button', { class: 'btn danger', disabled: !test, onclick: removeTest }, 'Testdaten entfernen')),
-  h('button', { class: 'btn', onclick: () => { db.devMode.unlocked = false; toast('Entwicklermodus beendet'); nav.refresh(); } }, 'Entwicklermodus beenden'));
-
-// 7x auf den Titel „Einstellungen“ tippen schaltet den Entwicklermodus frei (bis zum Sperren/Beenden der App)
-let taps = 0, lastTap = 0;
-const titleTap = () => {
-  const t = Date.now(); taps = t - lastTap < 1500 ? taps + 1 : 1; lastTap = t;
-  if (taps >= 7) { taps = 0; if (!db.devMode.unlocked) { db.devMode.unlocked = true; toast('Entwicklermodus aktiv (bis zum Schliessen der App)'); nav.refresh(); } }
-};
-
 export function einstellungenScreen() {
-  const test = hasTestData();
   const eig = db.eigene();
   return {
-    title: 'Einstellungen', back: 'menu', actions: [], onTitleTap: titleTap,
+    title: 'Einstellungen', back: 'menu', actions: [],
     node: h('div', { class: 'stack' },
       h('div', { class: 'card stack' }, h('h3', {}, 'Eigene Firma'),
         h('p', {}, h('strong', {}, db.kontaktName(eig)), h('br'), [eig.strasse, [eig.plz, eig.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')),
-        h('button', { class: 'btn', onclick: async () => { await editKontakt({ id: eig.id }); nav.refresh(); } }, 'Bearbeiten')),
+        h('button', { class: 'btn', onclick: async () => { await editKontakt({ id: eig.id, startEdit: true }); nav.refresh(); } }, 'Bearbeiten')),
       h('div', { class: 'card stack' }, h('h3', {}, 'Start'),
         field('Nach dem Start öffnen', (() => { const sel = h('select', { onchange: async () => { await db.setMeta('startScreen', sel.value); toast('Gespeichert'); } }, h('option', { value: 'menu' }, 'Menü'), h('option', { value: 'buchung' }, 'Buchung')); sel.value = db.data.meta.startScreen === 'menu' ? 'menu' : 'buchung'; return sel; })()),
         h('p', { class: 'muted' }, 'Gilt nach „Daten prüfen“ beim Start.')),
       h('div', { class: 'card stack' }, h('h3', {}, 'Kunden / Lieferanten'),
-        field('Namensfelder in der Kundenerfassung', (() => { const sel = h('select', { onchange: async () => { await db.setMeta('kontaktNameOrder', sel.value); toast('Gespeichert'); } }, h('option', { value: 'vn' }, 'Vorname / Name'), h('option', { value: 'nv' }, 'Name / Vorname')); sel.value = db.kontaktNameOrder(); return sel; })()),
+        field('Namensfelder in der Kundenerfassung', (() => { const sel = h('select', { onchange: async () => { await db.setMeta('kontaktNameOrder', sel.value); toast('Gespeichert'); } }, h('option', { value: 'nv' }, 'Name / Vorname'), h('option', { value: 'vn' }, 'Vorname / Name')); sel.value = db.kontaktNameOrder(); return sel; })()),
         field('Standard-Button beim Speichern', (() => { const sel = h('select', { onchange: async () => { await db.setMeta('kontaktSaveDefault', sel.value); toast('Gespeichert'); } }, h('option', { value: 'buchen' }, 'Speichern und buchen'), h('option', { value: 'zurueck' }, 'Speichern und zurück')); sel.value = db.kontaktSaveDefault(); return sel; })()),
         h('p', { class: 'muted' }, 'Der hervorgehobene Button im Kunden-/Lieferantendialog.')),
       h('div', { class: 'card stack' }, h('h3', {}, 'Gerät'),
@@ -106,9 +75,12 @@ export function einstellungenScreen() {
           : h('p', { class: 'muted' }, 'Ein fester Standardordner kann auf iPhone/iPad nicht eingestellt werden (Einschränkung von Safari). Beim Sichern „In Dateien sichern“ wählen – iOS merkt sich meist den zuletzt benutzten Ordner. Auf Desktop-Chrome/Edge ist die Einstellung möglich.'),
         h('div', { class: 'presets' }, h('button', { class: 'btn', disabled: offline(), onclick: () => startBackup() }, 'Sicherung erstellen'), h('button', { class: 'btn', disabled: offline(), onclick: () => startRestore() }, 'Restore aus Datei')),
         offline() ? h('p', { class: 'muted' }, 'Ohne Internet sind Sicherung und Restore nicht möglich.') : null),
-      ALTE_BUCHUNGEN && db.data.buchung.size ? h('div', { class: 'card stack' }, h('h3', {}, 'Buchungen migrieren'),
-        h('p', { class: 'muted' }, `Die bisherigen Buchungen (eine Kategorie je Buchung) werden in die neue Struktur mit mehreren Beträgen je Buchung übernommen (Stiftung als Zahlungsart). Alt: ${db.data.buchung.size} Buchungen, noch offen: ${offeneAlt().length}, migriert: ${migrierte().length}. Die alten Buchungen bleiben unverändert, die Migration ist wiederholbar. Vorher eine Datensicherung erstellen!`),
-        h('button', { class: 'btn primary', onclick: () => openMigration() }, 'Migration öffnen')) : null,
+      db.altBuchungen.count ? h('div', { class: 'card stack' }, h('h3', {}, 'Alte Buchungen'),
+        h('p', { class: 'muted' }, `Auf diesem Gerät liegen noch ${db.altBuchungen.count} alte Buchungen (frühere Struktur, eine Kategorie je Buchung). Sie werden nirgends mehr angezeigt, ausgewertet oder gesichert. Sie bleiben erhalten, bis Sie sie hier löschen. Vorher eine Datensicherung erstellen: sie enthält die alten Buchungen noch (jüngere Sicherungen nicht mehr).`),
+        h('button', { class: 'btn danger', onclick: async () => {
+          if (!(await confirmDlg(`${db.altBuchungen.count} alte Buchungen endgültig von diesem Gerät löschen?\n\nDie neuen Buchungen bleiben unverändert. Das Löschen lässt sich nicht rückgängig machen; nur eine ältere Datensicherung enthält sie noch.`, { title: 'Alte Buchungen löschen', ok: 'Endgültig löschen', danger: true }))) return;
+          const n = db.altBuchungen.count; await db.altBuchungen.loeschen(); toast(`${n} alte Buchungen gelöscht`); nav.refresh();
+        } }, 'Alte Buchungen löschen')) : null,
       h('div', { class: 'card stack' }, h('h3', {}, 'PIN'),
         h('button', { class: 'btn', onclick: async () => {
           const o = h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off' }), n = h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off' });
@@ -118,7 +90,6 @@ export function einstellungenScreen() {
       kategorieCard('Kundenkategorien', 'kundenkategorie'),
       kategorieCard('Buchungskategorien – Einnahmen', 'buchungskategorie', 'einnahme'),
       kategorieCard('Buchungskategorien – Ausgaben', 'buchungskategorie', 'ausgabe'),
-      db.devMode.unlocked ? testCard(test) : null, // Testdaten nur im Entwicklermodus sichtbar
     ),
   };
 }

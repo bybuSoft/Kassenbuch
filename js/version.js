@@ -2,12 +2,23 @@
 // (die Zeichen nach dem letzten "-" im Branch-Namen, z. B. claude/festive-cray-4a3xvr -> 4a3xvr).
 // BRANCH_CODE wird beim Commit automatisch gesetzt (tools/set-version.sh, Hook in .githooks/).
 export const MAJOR = 0;
-export const MINOR = 53;
-export const BRANCH_CODE = 'dvkbct';
+export const MINOR = 64;
+export const BRANCH_CODE = 'p07t7b';
 export const VERSION = `${MAJOR}.${MINOR}.${BRANCH_CODE}`;
 
 // Kurze Beschreibung je Änderung (neueste zuerst)
 export const CHANGES = [
+  { v: '0.64', text: 'Infobox: Checkbox «Nicht mehr anzeigen» (Vorgabe aus). Ohne Häkchen erscheint die Box beim nächsten Entsperren wieder.' },
+  { v: '0.63', text: 'Infobox nach der PIN-Eingabe (js/infobox.js): zeigt Neuerungen einmal je Inhalt und Gerät, «OK» merkt sich die Kenntnisnahme.' },
+  { v: '0.62', text: 'Testdaten-Funktion entfernt (Entwicklermodus, Testmodus, «Testdaten entfernen»). Bereits vorhandene Daten bleiben unverändert.' },
+  { v: '0.61', text: 'Alte Buchungsstruktur entfernt (Migration, Umschalter «Neu / Alt», Migrationshinweis): alte Buchungen werden nicht mehr angezeigt, ausgewertet oder gesichert. Der alte Speicher bleibt im Gerät, bis er in den Einstellungen ausdrücklich gelöscht wird (Karte «Alte Buchungen»). Alte Sicherungen lassen sich weiter einspielen (alter Store wird ignoriert, fehlendes «buchung2» ist erlaubt). Testdaten-Erzeugung entfernt (Testdaten entfernen bleibt). Namensfelder in der Kundenerfassung: Standard Name / Vorname.' },
+  { v: '0.60', text: 'Fehler behoben: im Buchungsdialog erschien unter den Zeilen der Text «null», wenn «+ Zeile» ausgeblendet war.' },
+  { v: '0.59', text: 'Buchungsdialoge: leeres Betragsfeld bleibt ganz leer (kein grauer Platzhalter).' },
+  { v: '0.58', text: 'Buchungsdialoge: leeres Betragsfeld zeigt eine schwache graue 0. Positionen mit Betrag 0 werden nicht als Vorschlag übernommen (Betrag leer); 0 muss ausdrücklich erfasst und bestätigt werden (Rückfrage bei jeder Position mit 0). «+ Zeile» erscheint nur, solange es noch Buchungskategorien ohne Zeile gibt.' },
+  { v: '0.57', text: 'Buchungsseite und Buchungsdialog: Buttons «Ändern» und «Bearbeiten» beim gewählten Kunden/Lieferanten entfernt.' },
+  { v: '0.56', text: 'Buchungsdialog aus dem Kunden/Lieferanten: Buttons «Ändern» und «Bearbeiten» beim Kontakt entfernt (Kontakt ist fest).' },
+  { v: '0.55', text: 'Buchungen eines Kunden/Lieferanten: Liste aller Buchungen (Datum absteigend) mit Button «+ Neu» (öffnet den Buchungsdialog mit vorgewähltem Kontakt). Bestehende Buchungen öffnen im Anzeigemodus (Zurück, Bearbeiten, Ausgeben = Quittung, Löschen); «Bearbeiten» schaltet auf editierbar (Zurück, Speichern).' },
+  { v: '0.54', text: 'Kunden/Lieferanten: bestehende Kontakte öffnen im Anzeigemodus (Felder gesperrt; Zurück, Bearbeiten, Ausgeben, Buchungen, Löschen). «Bearbeiten» schaltet auf editierbar (Zurück, Speichern); beide führen zurück in den Anzeigemodus.' },
   { v: '0.53', text: 'Alte Buchungen (vor der Migration) per Schalter deaktiviert (js/features.js, ALTE_BUCHUNGEN = false): Migrationsdialog, Menühinweis, Kundenliste „Alt“ und zugehörige Hilfetexte sind ausgeblendet. Daten, Sicherung und Restore unverändert; mit true wieder aktiv.' },
   { v: '0.52', text: 'Vorbelegung „Stiftung“ nur aus der letzten Buchung, je Kategorie einzeln; fehlte die Kategorie dort, bleibt die Checkbox leer.' },
   { v: '0.51', text: 'Buchungsdialoge: Vorzeichen schmäler, Betragsfeld breiter, Stiftung in kleinerer Schrift. Vorbelegung „Stiftung“ je Buchungskategorie einzeln aus der jüngsten Buchung mit dieser Kategorie.' },

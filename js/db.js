@@ -3,21 +3,20 @@
 import { uuid, normalize, collator, chf } from './util.js';
 
 const DB_NAME = 'kassenbuch';
-const DB_VERSION = 3; // 2: Store „notiz“, 3: Store „buchung2“ (Buchungen mit mehreren Positionen)
-// „buchung“ ist die ALTE Struktur (eine Kategorie je Buchung): sie bleibt unverändert als Quelle der Migration erhalten.
-// „buchung2“ ist die neue Struktur: eine Buchung mit mehreren Positionen {kategorieId, betrag, stiftung}.
-export const STORES = ['kontakt', 'kommunikation', 'kundenkategorie', 'buchungskategorie', 'buchung', 'buchung2', 'notiz'];
-/** Tabellen, die in jeder Sicherung vorkommen müssen (Sicherungen vor Version 0.32 haben keine Notizen, vor der Umstellung keine „buchung2“). */
+const DB_VERSION = 4; // 2: Store „notiz“, 3: Store „buchung2“ (Buchungen mit mehreren Positionen), 4: alter Store „buchung“ wird nicht mehr verwendet
+// „buchung2“: eine Buchung mit mehreren Positionen {kategorieId, betrag, stiftung}. Der frühere Store „buchung“ (eine Kategorie je Buchung)
+// wird nicht mehr gelesen und nicht mehr gesichert, seine Daten bleiben aber im Gerät, bis man sie in den Einstellungen ausdrücklich löscht
+// (altBuchungen.loeschen). In Sicherungen vorhandene alte Buchungen werden beim Restore ignoriert.
+export const STORES = ['kontakt', 'kommunikation', 'kundenkategorie', 'buchungskategorie', 'buchung2', 'notiz'];
+/** Tabellen, die in jeder Sicherung vorkommen müssen. Fehlen dürfen „notiz“ (Sicherungen vor 0.32), „buchung2“ (vor der Umstellung auf Positionen)
+ *  und der alte Store „buchung“ (wird nicht mehr gelesen). */
 const REQUIRED_STORES = STORES.filter((s) => s !== 'notiz' && s !== 'buchung2');
 const ALL_STORES = [...STORES, 'meta'];
-
-/** Entwicklermodus (Testdaten): nur im Arbeitsspeicher, gilt bis zum Sperren/Beenden/Schliessen der App. */
-export const devMode = { unlocked: false };
 
 /** Cache: je Tabelle eine Map id -> Objekt; meta ist ein einfaches Objekt key -> value */
 export const data = {
   kontakt: new Map(), kommunikation: new Map(), kundenkategorie: new Map(),
-  buchungskategorie: new Map(), buchung: new Map(), buchung2: new Map(), notiz: new Map(), meta: {},
+  buchungskategorie: new Map(), buchung2: new Map(), notiz: new Map(), meta: {},
 };
 
 let idb = null;
@@ -31,6 +30,24 @@ const txP = (tx) => new Promise((res, rej) => {
 
 /** Schliesst die Datenbankverbindung (für Tests, damit die Datenbank neu angelegt werden kann). */
 export function closeDb() { if (idb) { idb.close(); idb = null; } }
+
+/** Alte Buchungen (früherer Store „buchung“): nur noch Anzahl und ausdrückliches Löschen, kein Lesen der Inhalte. */
+export const altBuchungen = {
+  count: 0,
+  async refresh() {
+    if (!idb || !idb.objectStoreNames.contains('buchung')) { this.count = 0; return 0; }
+    this.count = await reqP(idb.transaction('buchung', 'readonly').objectStore('buchung').count());
+    return this.count;
+  },
+  /** Leert den alten Store (unwiderruflich); der leere Store bleibt bestehen. */
+  async loeschen() {
+    if (idb?.objectStoreNames.contains('buchung')) {
+      const tx = idb.transaction('buchung', 'readwrite'); const done = txP(tx);
+      tx.objectStore('buchung').clear(); await done;
+    }
+    return this.refresh();
+  },
+};
 
 export async function init() {
   idb = await new Promise((resolve, reject) => {
@@ -54,23 +71,11 @@ async function loadAll() {
     if (s === 'meta') { data.meta = {}; res[i].forEach((m) => { data.meta[m.key] = m.value; }); }
     else { data[s] = new Map(res[i].map((o) => [o.id, o])); }
   });
+  await altBuchungen.refresh();
 }
 
 /** Mehrere Schreiboperationen atomar. ops: {op:'put'|'del', store, obj|id}. touch: lastChange setzen. */
 export async function batch(ops, touch = true) {
-  // Testmodus: neu angelegte Daten werden als Test markiert (lassen sich später entfernen)
-  const isNew = (o) => o.op === 'put' && !data[o.store].has(o.obj.id) && !o.obj.sys && o.obj.test === undefined;
-  const testKontakte = new Set([...data.kontakt.values()].filter((k) => k.test).map((k) => k.id));
-  if (data.meta.testMode && devMode.unlocked) {
-    // neue Kontakte und Buchungen werden als Test markiert
-    for (const o of ops) {
-      if ((o.store === 'kontakt' || o.store === 'buchung2') && isNew(o)) { o.obj = { ...o.obj, test: true }; if (o.store === 'kontakt') testKontakte.add(o.obj.id); }
-    }
-  }
-  // Kommunikation ist nur dann Test, wenn der zugehörige Kontakt ein Test-Kontakt ist (nie bei echten Kontakten)
-  for (const o of ops) {
-    if (o.store === 'kommunikation' && isNew(o) && testKontakte.has(o.obj.kontaktId)) o.obj = { ...o.obj, test: true };
-  }
   const stores = new Set(ops.map((o) => o.store));
   if (touch) stores.add('meta');
   const tx = idb.transaction([...stores], 'readwrite');
@@ -96,8 +101,8 @@ export const del = (store, id, touch = true) => batch([{ op: 'del', store, id }]
 export const deviceName = () => data.meta.deviceName || '';
 /** Standard-Speicherbutton im Kontaktdialog: 'buchen' (Vorgabe) oder 'zurueck' */
 export const kontaktSaveDefault = () => (data.meta.kontaktSaveDefault === 'zurueck' ? 'zurueck' : 'buchen');
-/** Reihenfolge der Namensfelder in der Kundenmaske: 'vn' = Vorname/Name (Standard), 'nv' = Name/Vorname. Geht in die Sicherung. */
-export const kontaktNameOrder = () => (data.meta.kontaktNameOrder === 'nv' ? 'nv' : 'vn');
+/** Reihenfolge der Namensfelder in der Kundenmaske: 'nv' = Name/Vorname (Standard), 'vn' = Vorname/Name. Geht in die Sicherung. */
+export const kontaktNameOrder = () => (data.meta.kontaktNameOrder === 'vn' ? 'vn' : 'nv');
 export const setMeta = (key, value, touch = false) => put('meta', { key, value }, touch);
 /** Filtereinstellungen je Bildschirm (Kassenbuch, Auswertungen): liegen in meta.filters, gehen in die Sicherung und werden beim Restore wiederhergestellt. */
 export const getFilter = (name) => ({ ...(data.meta.filters?.[name] || {}) });
@@ -162,9 +167,6 @@ export const kontakteList = (lieferant, includeSys = false) =>
   sortKontakte([...data.kontakt.values()].filter((k) => k.istLieferant === lieferant && (includeSys ? true : !isDummy(k))));
 export const kategorienList = (store, art) =>
   [...data[store].values()].filter((c) => !art || c.art === art).sort((a, b) => collator.compare(a.name, b.name));
-/** Alte Struktur (nur noch Quelle der Migration): eine Kategorie und ein Betrag je Buchung */
-export const altBuchungenList = () =>
-  [...data.buchung.values()].sort((a, b) => (a.datum === b.datum ? (b.created || 0) - (a.created || 0) : a.datum < b.datum ? 1 : -1));
 /** Buchungen (neue Struktur), jüngste zuerst: nach Buchungsdatum, innerhalb nach Erfassungszeitpunkt */
 export const buchungenList = () =>
   [...data.buchung2.values()].sort((a, b) => (a.datum === b.datum ? (b.created || 0) - (a.created || 0) : a.datum < b.datum ? 1 : -1));
@@ -190,14 +192,13 @@ export function posText(b, ps = b.positionen || []) {
   if (ps.length === 1) return `${nm(ps[0])}${ps[0].stiftung ? ' (Stiftung)' : ''}`;
   return ps.map((p) => `${nm(p)} ${chf(p.betrag)}${p.stiftung ? ' (Stiftung)' : ''}`).join(' + ');
 }
-/** Art einer Zeile/alten Buchung (Einnahme/Ausgabe) ergibt sich aus der Buchungskategorie; Vorzeichen des Betrags (Gutschrift/Rückzahlung) ändert sie nicht. */
+/** Art einer Zeile (Position, siehe zeilen()) als Einnahme/Ausgabe ergibt sich aus der Buchungskategorie; Vorzeichen des Betrags (Gutschrift/Rückzahlung) ändert sie nicht. */
 export const artOf = (b) => data.buchungskategorie.get(b.kategorieId)?.art || (b.betrag < 0 ? 'ausgabe' : 'einnahme');
 export const artOfKontakt = (k) => (k.istLieferant ? 'ausgabe' : 'einnahme');
 
 export function kategorieInUse(store, id) {
   if (store === 'kundenkategorie') return [...data.kontakt.values()].some((k) => k.kategorieId === id);
-  return [...data.buchung.values()].some((b) => b.kategorieId === id)
-    || [...data.buchung2.values()].some((b) => (b.positionen || []).some((p) => p.kategorieId === id));
+  return [...data.buchung2.values()].some((b) => (b.positionen || []).some((p) => p.kategorieId === id));
 }
 
 /** Mögliche Dubletten: gleicher Name UND (gleiche PLZ ODER gemeinsame Telefonnummer ODER gemeinsame E-Mail-Adresse ODER bei einem der Einträge keine weiteren Daten). */
@@ -234,7 +235,6 @@ export async function deleteKontakt(id) {
   const dummy = sysKontakt(k.istLieferant ? 'dummyLieferant' : 'dummyKunde');
   const ops = [];
   buchungenOf(id).forEach((b) => ops.push({ op: 'put', store: 'buchung2', obj: { ...b, kontaktId: dummy.id } }));
-  [...data.buchung.values()].filter((b) => b.kontaktId === id).forEach((b) => ops.push({ op: 'put', store: 'buchung', obj: { ...b, kontaktId: dummy.id } })); // alte Struktur bleibt konsistent
   commsOf(id).forEach((c) => ops.push({ op: 'del', store: 'kommunikation', id: c.id }));
   ops.push({ op: 'del', store: 'kontakt', id });
   await batch(ops);
@@ -257,7 +257,6 @@ export function validateSnapshot(snap) {
   for (const s of REQUIRED_STORES) if (!Array.isArray(snap.stores[s])) throw new Error(`Datensicherung unvollständig (${s}).`);
   const ids = (s) => new Set(snap.stores[s].map((o) => o.id));
   const kon = ids('kontakt'), kk = ids('kundenkategorie'), bk = ids('buchungskategorie');
-  for (const b of snap.stores.buchung) if (!kon.has(b.kontaktId) || !bk.has(b.kategorieId)) throw new Error('Datensicherung inkonsistent (Buchung ohne Kontakt/Kategorie).');
   for (const b of snap.stores.buchung2 || []) {
     if (!kon.has(b.kontaktId) || !Array.isArray(b.positionen) || !b.positionen.length || b.positionen.some((p) => !bk.has(p.kategorieId) || !Number.isInteger(p.betrag))) throw new Error('Datensicherung inkonsistent (Buchung ohne Kontakt/Positionen).');
   }
@@ -304,7 +303,7 @@ export async function replaceAll(snap) {
     lastChange: snap.lastChange || 0, lastBackup: Date.now(), seeded: true,
     filters: snap.filters && typeof snap.filters === 'object' ? snap.filters : {},
     syncedTo: snap.createdAt,
-    kontaktNameOrder: snap.settings?.kontaktNameOrder === 'nv' ? 'nv' : 'vn',
+    kontaktNameOrder: snap.settings?.kontaktNameOrder === 'vn' ? 'vn' : 'nv',
   };
   // Stand vor dem Restore (für Rollback); die betroffenen Meta-Schlüssel ergeben sich aus metaPut
   const prevStores = {};
@@ -329,5 +328,5 @@ export async function replaceAll(snap) {
   }
 }
 
-export const isEmpty = () => data.buchung.size === 0 && data.buchung2.size === 0 && ![...data.kontakt.values()].some((k) => !k.sys);
+export const isEmpty = () => data.buchung2.size === 0 && ![...data.kontakt.values()].some((k) => !k.sys);
 export const hasUnsavedChanges = () => (data.meta.lastChange || 0) > (data.meta.lastBackup || 0);

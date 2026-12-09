@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { h, uuid, today, fmtDate } from './util.js';
 import { field, toast, confirmDlg } from './ui.js';
-import { kontaktPicker, positionenEditor, defaultRows, prefillRows, confirmBuchungDup, confirmNullBetrag } from './kontaktpick.js';
+import { kontaktPicker, positionenEditor, defaultRows, prefillRows, confirmBuchungDup, confirmNullBetrag, hatNullBetrag } from './kontaktpick.js';
 import { startBackup, beenden } from './backup.js';
 import { offline } from './net.js';
 import { buchungRow } from './kassenbuch.js';
@@ -29,7 +29,6 @@ export function buchungScreen() {
       picker.draw();
       editor.focusFirst();
     },
-    onClear: () => { draft.kontaktId = null; editor.set(defaultRows(null)); },
   });
   picker.draw();
 
@@ -40,7 +39,7 @@ export function buchungScreen() {
     const r = editor.read();
     if (r.error) { toast(r.error, 'err'); return; }
     const nb = { id: uuid(), datum: datum.value, kontaktId: k.id, text: text.value.trim(), created: Date.now(), positionen: r.positionen };
-    if (db.posSum(nb) === 0 && !(await confirmNullBetrag())) return;
+    if (hatNullBetrag(nb) && !(await confirmNullBetrag())) return;
     if (!(await confirmBuchungDup(nb))) return;
     await db.put('buchung2', nb);
     toast('Buchung gespeichert');
@@ -57,7 +56,7 @@ export function buchungScreen() {
   const list = h('div', { class: 'list' });
   if (!recent.length) list.append(h('p', { class: 'muted pad' }, 'Noch keine Buchungen erfasst.'));
   for (const b of recent) {
-    list.append(buchungRow(b, [fmtDate(b.datum), db.posText(b), b.text, b.test ? 'Test' : '']));
+    list.append(buchungRow(b, [fmtDate(b.datum), db.posText(b), b.text]));
   }
 
   setTimeout(() => { if (!document.getElementById('modal-root').children.length && !draft.kontaktId) picker.el.querySelector('input')?.focus(); }, 0);

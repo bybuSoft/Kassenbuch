@@ -4,8 +4,6 @@ import { h } from './util.js';
 import { startBackup, beenden } from './backup.js';
 import { nav } from './nav.js';
 import { offline } from './net.js';
-import { migrationOffen } from './migration.js';
-import { ALTE_BUCHUNGEN } from './features.js';
 
 export function menuScreen() {
   const dot = db.hasUnsavedChanges() ? h('span', { class: 'dot', title: 'Ungesicherte Änderungen', 'aria-label': 'Ungesicherte Änderungen' }) : null;
@@ -13,7 +11,7 @@ export function menuScreen() {
   return {
     title: 'Menü', back: null,
     actions: [h('button', { class: 'btn', onclick: () => beenden() }, 'Beenden')],
-    node: h('div', { class: 'stack' }, ALTE_BUCHUNGEN && migrationOffen() ? h('div', { class: 'notice' }, 'Es gibt noch nicht übernommene alte Buchungen. ', h('button', { class: 'btn small', onclick: () => nav.go('einstellungen') }, 'Einstellungen → Buchungen migrieren')) : null,
+    node: h('div', { class: 'stack' },
       h('nav', { class: 'menu-grid', 'aria-label': 'Navigation' },
       btn('Buchung', () => nav.go('buchung')), btn('Kassenbuch', () => nav.go('kassenbuch')),
       btn('Kunden', () => nav.go('kunden')), btn('Lieferanten', () => nav.go('lieferanten')),
